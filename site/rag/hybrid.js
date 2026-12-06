@@ -220,7 +220,7 @@ export function mountHybrid() {
     },
   });
   slider(ctr, {
-    label: "RRF constant k",
+    label: 'RRF constant <span class="var">k</span>',
     min: 1,
     max: 100,
     value: k,

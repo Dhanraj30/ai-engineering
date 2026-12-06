@@ -112,7 +112,7 @@ export function mountLoraCount() {
   const ctr = document.querySelector("#ft-lora-controls");
   const dS = slider(ctr, { label: "d (rows)", min: 0, max: DIMS.length - 1, value: 3, format: (i) => DIMS[i].toLocaleString(), onInput: (i) => ((d = DIMS[i]), draw()) });
   const kS = slider(ctr, { label: "k (columns)", min: 0, max: DIMS.length - 1, value: 3, format: (i) => DIMS[i].toLocaleString(), onInput: (i) => ((k = DIMS[i]), draw()) });
-  const rS = slider(ctr, { label: "rank r", min: 0, max: RANKS.length - 1, value: 3, format: (i) => RANKS[i], onInput: (i) => ((r = RANKS[i]), draw()) });
+  const rS = slider(ctr, { label: 'rank <span class="var">r</span>', min: 0, max: RANKS.length - 1, value: 3, format: (i) => RANKS[i], onInput: (i) => ((r = RANKS[i]), draw()) });
   button(
     ctr,
     "Notes' example",

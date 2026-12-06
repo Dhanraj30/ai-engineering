@@ -324,7 +324,7 @@
           runs prefill and decode on separate GPU pools and hands the KV cache from one to the other. It improves goodput at scale.
         </p>
         <figure class="figure reveal">
-          <div class="viz-frame" id="disagg-viz"></div>
+          <div class="viz-frame viz-frame--scroll" id="disagg-viz"></div>
           <div class="viz-controls" id="disagg-controls"></div>
           <figcaption class="figure-caption">Three users are streaming when a request with a long prompt arrives. On one shared pool their tokens freeze while the prefill runs; with separate pools they keep flowing. Illustrative timings.</figcaption>
         </figure>
@@ -356,7 +356,7 @@
         </p>
         <figure class="figure reveal">
           <div class="viz-controls" id="parallel-controls"></div>
-          <div class="viz-frame" id="parallel-viz"></div>
+          <div class="viz-frame viz-frame--scroll" id="parallel-viz"></div>
           <figcaption class="figure-caption">Four GPUs, five strategies. Colour shows which part of the model or input each GPU holds.</figcaption>
         </figure>
         <div class="table-wrap">

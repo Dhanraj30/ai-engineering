@@ -240,6 +240,16 @@ input[type="range"].slider::-moz-range-thumb {
   text-transform: uppercase;
 }
 
+.control-label .var {
+  /* maths symbols keep their case: an uppercased α would read as "A" */
+  font-family: "KaTeX_Math", "Times New Roman", serif;
+  font-size: 1.15em;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .control-value {
   font-family: var(--font-mono);
   font-weight: 600;
