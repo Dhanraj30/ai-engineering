@@ -192,7 +192,9 @@ export function mountTail() {
   const bw = W - m.l - m.r;
   const barDemo = svg.append("rect").attr("x", m.l).attr("y", by).attr("height", 22).attr("fill", C.peach).attr("stroke", C.ink).attr("stroke-width", 2);
   const barTail = svg.append("rect").attr("y", by).attr("height", 22).attr("fill", C.magenta).attr("fill-opacity", 0.55).attr("stroke", C.ink).attr("stroke-width", 2);
-  const barT = svg.append("text").attr("class", "viz-mono").attr("y", by + 15).attr("text-anchor", "middle").style("font-size", "11.5px");
+  // The tail label sits under the bar, right-aligned: the tail segment is too
+  // narrow to hold it when the target is just above the demo.
+  const barT = svg.append("text").attr("class", "viz-mono").attr("x", m.l + bw).attr("y", by + 38).attr("text-anchor", "end").style("font-size", "11.5px");
   const barD = svg.append("text").attr("class", "viz-mono").attr("x", m.l).attr("y", by + 38).style("font-size", "11.5px");
 
   let target = 0.95;
@@ -216,9 +218,7 @@ export function mountTail() {
     const wDemo = (bw * demoE) / total;
     barDemo.attr("width", wDemo);
     barTail.attr("x", m.l + wDemo).attr("width", Math.max(0, bw - wDemo)).style("opacity", e > 1 ? 1 : 0);
-    barT.attr("x", e > 1 ? m.l + wDemo + (bw - wDemo) / 2 : m.l + bw / 2).text(
-      e > 1 ? `long tail, 60% → ${Math.round(p * 100)}%: ${((100 * (e - 1)) / e).toFixed(0)}% of the effort` : "still inside the weekend demo"
-    );
+    barT.text(e > 1 ? `long tail, 60% → ${Math.round(p * 100)}%: ${((100 * (e - 1)) / e).toFixed(0)}% of the effort ↑` : "still inside the weekend demo");
     barD.text(e > 1 ? `↑ demo, 0 → 60%: ${((100 * 1) / e).toFixed(0)}%` : "");
   }
 

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Not here yet · AIE</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@800&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet" />
+    <!-- Self-contained on purpose: this page is served at whatever URL was missing,
+         so it cannot rely on relative asset paths. -->
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 2rem;
+        box-sizing: border-box;
+        background: radial-gradient(circle at 50% 30%, #fff 0, #e8f6fd 70%);
+        color: #232f3e;
+        font-family: "Public Sans", system-ui, sans-serif;
+        text-align: center;
+      }
+      main { max-width: 34rem; }
+      svg { width: 120px; height: 120px; }
+      .brand { margin: 1rem 0 0; font-family: "Archivo", sans-serif; font-weight: 800; letter-spacing: 0.12em; }
+      .brand span { color: #ff6b4a; }
+      h1 { margin: 0.6rem 0 0.8rem; font-family: "Archivo", sans-serif; font-weight: 800; font-size: clamp(1.8rem, 6vw, 2.6rem); text-transform: uppercase; line-height: 1.05; }
+      p { font-size: 1.1rem; line-height: 1.6; }
+      a.home { display: inline-block; margin-top: 1rem; padding: 0.6rem 1.1rem; border: 2px solid #232f3e; color: #232f3e; font-weight: 600; text-decoration: none; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem; }
+      a.home:hover { background: #ffdf50; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M34 20 L40 8" fill="none" stroke="#232f3e" stroke-width="3" stroke-linecap="round" />
+        <circle cx="42" cy="7" r="5" fill="#ffdf50" stroke="#232f3e" stroke-width="2.5" />
+        <circle cx="32" cy="40" r="22" fill="#f46ebb" stroke="#232f3e" stroke-width="3.5" />
+        <circle cx="24" cy="37" r="3.5" fill="#232f3e" />
+        <circle cx="40" cy="37" r="3.5" fill="#232f3e" />
+        <path d="M27 50 Q32 46 37 50" fill="none" stroke="#232f3e" stroke-width="2.5" stroke-linecap="round" />
+      </svg>
+      <p class="brand"><span>[</span>AIE<span>]</span></p>
+      <h1>Not here yet</h1>
+      <p>This article is still being written, or the page has moved. Dot is working on it.</p>
+      <a class="home" href="/">← All articles</a>
+    </main>
+  </body>
+</html>

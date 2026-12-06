@@ -71,9 +71,9 @@ export const FORMULAS = [
     id: "rrf",
     name: "Reciprocal Rank Fusion",
     family: "eval",
-    tex: String.raw`\text{RRF}(d) = \sum_{r} \frac{1}{k + \text{rank}_r(d)}, \quad k \approx 60`,
+    tex: String.raw`\text{RRF}(d) = \sum_{r} \frac{1}{k + \text{rank}_r(d)}`,
     notes: "Σ 1 / (k + rank), k ≈ 60",
-    gist: "Merges ranked lists (BM25 + dense) without needing comparable scores.",
+    gist: "Merges ranked lists (BM25 + dense) without needing comparable scores; k ≈ 60 is the usual constant.",
     link: "rag",
   },
   {

@@ -432,8 +432,19 @@ mark {
 .deck-strip-cells {
   display: flex;
   flex: 1;
+  min-width: 0;
   gap: 2px;
   height: 10px;
+}
+
+@media (max-width: 700px) {
+  .deck-strip-cells {
+    gap: 1px;
+  }
+
+  .deck-strip-cells span {
+    min-width: 0;
+  }
 }
 
 .deck-strip-cells span {

@@ -85,7 +85,7 @@ export function mountGap() {
   // the product
   const home = [150, pY];
   const prod = sunk.append("g").attr("transform", `translate(${home})`);
-  const prodRect = prod.append("rect").attr("x", -66).attr("y", -22).attr("width", 132).attr("height", 44).attr("fill", C.white).attr("stroke", C.ink).attr("stroke-width", 3);
+  const prodRect = prod.append("rect").attr("x", -86).attr("y", -22).attr("width", 172).attr("height", 44).attr("fill", C.white).attr("stroke", C.ink).attr("stroke-width", 3);
   const prodText = prod.append("text").attr("class", "viz-label").attr("text-anchor", "middle").attr("y", 5).text("generic product");
 
   let timers = [];

@@ -443,6 +443,23 @@ export function mountFormulas(sel) {
   root.classList.add("fx-grid");
   root.innerHTML = FORMULAS.map((f, i) => cardHtml(f, i)).join("");
   renderMath(root);
+  // Long formulas shrink to fit their card instead of scrolling sideways.
+  const fit = () =>
+    root.querySelectorAll(".fx-math .tex-block").forEach((el) => {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollWidth > el.clientWidth + 1 && size > 11) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    });
+  fit();
+  document.fonts?.ready.then(fit);
+  let fitTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(fit, 150);
+  });
 
   root.querySelectorAll(".fx").forEach((card) => {
     const id = card.dataset.id;

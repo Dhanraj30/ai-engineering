@@ -120,7 +120,7 @@ export const ARTICLES = [
     chapter: "Part G",
     title: "12 Projects to Build",
     description:
-      "Twelve hands-on projects, from a first tokenizer to a full production system. Each one is mapped to the articles it puts to work.",
+      "Twelve hands-on projects, from a prompt lab with its own eval harness to a simulated customer deployment. Each one is mapped to the articles it puts to work.",
     kind: "toolkit",
   },
   {
@@ -148,4 +148,4 @@ export function neighbours(slug, count = 3) {
 }
 
 /** Pages that are built and linkable. Cards for the rest show "Coming soon". */
-export const READY = new Set(["llms", "production"]);
+export const READY = new Set(["ai-engineering", "llms", "evaluation", "rag", "finetuning", "production", "fde", "interview", "projects", "cheatsheet"]);

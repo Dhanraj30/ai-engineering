@@ -8,7 +8,7 @@ const root = resolve(import.meta.dirname, "site");
 // article never requires touching this file. A folder that also holds a
 // `.wip` file is still being written: the dev server serves it, but the
 // production build (and so the deploy) leaves it out until the marker goes.
-const pages = { home: resolve(root, "index.html") };
+const pages = { home: resolve(root, "index.html"), notFound: resolve(root, "404.html") };
 for (const entry of readdirSync(root, { withFileTypes: true })) {
   if (!entry.isDirectory() || ["shared", "public"].includes(entry.name)) continue;
   const html = resolve(root, entry.name, "index.html");

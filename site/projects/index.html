@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>12 Projects to Build · AIE</title>
+    <meta name="description" content="Twelve hands-on AI engineering projects, from a prompt lab with its own eval harness to a simulated customer deployment, each with build steps, what to measure and the articles it puts to work." />
+    <meta property="og:title" content="12 Projects to Build" />
+    <meta property="og:description" content="Twelve hands-on projects, from a prompt lab with its own eval harness to a simulated customer deployment. Each one is mapped to the articles it puts to work." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker>Part G · Projects · Hands-on</p>
+        <h1 class="hero-title">12 Projects to Build</h1>
+        <p class="hero-sub">Twelve hands-on projects, from a prompt lab with its own eval harness to a simulated customer deployment. Each one is mapped to the articles it puts to work.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          Reading about retrieval, agents and evals tells you how they work. Building them tells you which choices
+          matter: which chunk size, which reranker, which guardrail. You only find out when a number on your own data
+          moves.
+        </p>
+        <p class="body-text">
+          This page collects the twelve projects from Part G of the revision notes. They climb from two beginner builds
+          through five intermediate and four advanced ones to a capstone where you play a forward deployed engineer at a
+          fictional company. Every project comes with a goal, build steps, the numbers to measure and stretch goals, and
+          links to the articles that explain the ideas it uses.
+        </p>
+        <nav class="toc" aria-label="On this page">
+          <a href="#roadmap-title"><span>G1</span>Roadmap</a>
+          <a href="#stack-title"><span>G2</span>Default stack</a>
+          <a href="#projects-title"><span>G3</span>The twelve projects</a>
+          <a href="#matrix-title"><span>G4</span>Skills matrix</a>
+          <a href="#readme-title"><span>G5</span>Write it up</a>
+        </nav>
+
+        <h2 class="body-header"><span class="marker">How to use this page</span></h2>
+        <p class="body-text">
+          Treat the twelve as one long course rather than a menu. Four habits get the most out of it.
+        </p>
+      </div>
+      <figure class="figure figure--narrow reveal">
+        <ol class="how" aria-label="How to work through the projects">
+          <li class="how-step" style="--tone: var(--mint)"><span class="how-n">1</span><b>Build in order</b><span>Each project reuses skills from the ones before it. Two reuse code directly: RAG v2 upgrades RAG v1, and the MCP server can expose your RAG v2 knowledge base.</span></li>
+          <li class="how-step" style="--tone: var(--banana)"><span class="how-n">2</span><b>Measure first</b><span>Every project ships with an eval set and a short list of numbers. Evaluate before you optimise.</span></li>
+          <li class="how-step" style="--tone: var(--magenta)"><span class="how-n">3</span><b>Go deep on one</b><span>Build at least one end to end, with evaluation, monitoring and a design-doc README: one production system you understand in depth.</span></li>
+          <li class="how-step" style="--tone: var(--coral)"><span class="how-n">4</span><b>Tick it off</b><span>Mark a project done once it is built and measured. Ticks stay in this browser and light up the roadmap and the skills matrix.</span></li>
+        </ol>
+      </figure>
+
+      <!-- ============ G1 ROADMAP ============ -->
+      <div class="prose">
+        <h2 class="body-header" id="roadmap-title"><span class="marker">G1 · The roadmap</span></h2>
+        <p class="body-text">
+          Twelve stops, four levels. Filter by level, or by an article you have just read to find the projects that put
+          it to work: dark tags are the project's main skills, light ones are articles its build steps lean on. Click a
+          stop to open its plan.
+        </p>
+      </div>
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls rm-controls" id="roadmap-controls"></div>
+        <div class="viz-frame rm-frame" id="roadmap"></div>
+        <p class="rm-status" id="roadmap-status" aria-live="polite"></p>
+        <figcaption class="figure-caption">The twelve projects in build order, coloured by level. <b>★</b> marks Production RAG v2, which the notes rate the single most valuable of the twelve. Your <b>Done</b> ticks fill in the road.</figcaption>
+      </figure>
+
+      <!-- ============ G2 STACK ============ -->
+      <div class="prose">
+        <h2 class="body-header" id="stack-title"><span class="marker">G2 · One default stack</span></h2>
+        <p class="body-text">
+          The notes suggest one stack for all twelve, so the tools stay familiar and your attention goes to the AI parts.
+          Swap any layer freely: a different vector store or model provider changes the wiring, not the lessons.
+        </p>
+      </div>
+      <figure class="figure figure--narrow reveal">
+        <div class="viz-frame st-frame" id="stack"></div>
+        <figcaption class="figure-caption">The suggested default stack from the notes. Any LLM API works, or a local model via Ollama; the observability tool records the traces several projects ask for.</figcaption>
+      </figure>
+
+      <!-- ============ G3 PROJECTS ============ -->
+      <div class="prose">
+        <h2 class="body-header" id="projects-title"><span class="marker">G3 · The twelve projects</span></h2>
+        <p class="body-text">
+          Every plan has the same shape: the <strong>goal</strong>, what you'll <strong>learn</strong>, the
+          <strong>build steps</strong> from the notes, what to <strong>measure</strong>, <strong>stretch goals</strong>, and
+          the articles it <strong>puts to work</strong>. Open one, build it, measure it, then tick <em>Done</em>.
+        </p>
+      </div>
+      <div class="figure figure--wide pj-wrap">
+        <div class="pj-bar" id="projects-bar"></div>
+        <div id="projects-list"></div>
+      </div>
+
+      <!-- ============ G4 MATRIX ============ -->
+      <div class="prose">
+        <h2 class="body-header" id="matrix-title"><span class="marker">G4 · Skills × projects</span></h2>
+        <p class="body-text">
+          Read across a row to see where a skill comes back; read down a column to see everything one project asks of
+          you. The bars on the right count projects per skill, and one row stands out: a labelled eval set appears in ten
+          of the twelve. You evaluate before you optimise, every time.
+        </p>
+      </div>
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="matrix-controls"></div>
+        <p class="mx-summary" id="matrix-summary" aria-live="polite"></p>
+        <div class="viz-frame viz-frame--scroll mx-frame" id="matrix"></div>
+        <figcaption class="figure-caption">Each square marks a skill the project's build steps in the notes call for, grouped by the article that teaches it. Hover a square for its project; click a column to open that plan. Click an article name to read it.</figcaption>
+      </figure>
+
+      <!-- ============ G5 README (dark band) ============ -->
+      <section class="section-dark rd-band" aria-labelledby="readme-title">
+        <div class="prose">
+          <h2 class="body-header" id="readme-title"><span class="marker">G5 · Write it up</span></h2>
+          <p class="body-text">
+            Every project ends with a README in the same seven parts. It is the first thing anyone reads about your
+            work, so it carries the numbers: the eval results, the latency and the cost per request. Pick a project to
+            see its plan dropped into the template, with blanks where your measurements go.
+          </p>
+        </div>
+        <div class="figure figure--wide">
+          <div class="viz-controls rd-pick" id="readme-pick"></div>
+          <div class="rd-sheet" id="readme-sheet"></div>
+          <p class="figure-caption">The notes' README template: problem → architecture diagram → key decisions and alternatives considered → evaluation method and results (with numbers) → latency and cost per request → known limitations → what you'd do next.</p>
+        </div>
+        <div class="prose">
+          <div class="callout callout--tip">
+            <span class="callout-label">Sum it up in one line</span>
+            Action verb + what you built + the technique + the measured result. If you cannot fill in the result, the
+            project is not finished yet. Use your own real numbers.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Before you start building</span></div>
+          <ol>
+            <li>Twelve projects, four levels: Beginner (1–2), Intermediate (3–7), Advanced (8–11) and the capstone (12).</li>
+            <li>Build at least one end to end, with evaluation, monitoring and a design-doc README.</li>
+            <li>Every project has an eval set and numbers to report: evaluate before you optimise.</li>
+            <li>RAG v2 = BM25 + vector search fused with Reciprocal Rank Fusion, a cross-encoder reranking the top 30–50 down to 5–8, and an ablation table with latency and cost per query.</li>
+            <li>Enforce limits in code: a read-only SQL user, a hard refund limit, confirmation for write tools.</li>
+            <li>README: problem → architecture → decisions → evaluation with numbers → latency and cost → limitations → next.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li><em>AI Engineering, GenAI &amp; Forward Deployed Engineer</em> revision notes, Part G (the twelve projects, the suggested default stack and the README template).</li>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly Media, 2025.</li>
+          <li>Anthropic, "Building effective agents" (Dec 2024): the routing and orchestrator–workers patterns used in projects 8 and 9.</li>
+          <li>Model Context Protocol specification and docs, <a href="https://modelcontextprotocol.io">modelcontextprotocol.io</a> (project 6).</li>
+          <li>vLLM documentation, <a href="https://docs.vllm.ai">docs.vllm.ai</a> (project 11).</li>
+          <li>Hugging Face PEFT documentation, <a href="https://huggingface.co/docs/peft">huggingface.co/docs/peft</a> (project 10).</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

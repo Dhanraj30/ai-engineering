@@ -70,16 +70,21 @@ export function mountFunnel() {
   // labels for shortlist & own eval
   const shortG = svg.append("g").style("opacity", 0);
   const ownG = svg.append("g").style("opacity", 0);
-  const slotX = (i) => CX - 120 + i * 60;
+  // 52 px apart keeps the outer labels inside the narrower lower bands.
+  const slotX = (i) => CX - 104 + i * 52;
   short
     .sort((a, b) => a.pubRank - b.pubRank)
     .forEach((m, i) => {
-      shortG.append("text").attr("class", "viz-mono").attr("x", slotX(i)).attr("y", 384).attr("text-anchor", "middle").style("font-size", "10.5px").text(`#${i + 1} · ${m.pub.toFixed(2)}`);
+      const t = shortG.append("text").attr("class", "viz-mono").attr("x", slotX(i)).attr("y", 381).attr("text-anchor", "middle").style("font-size", "10.5px");
+      t.append("tspan").text(`#${i + 1}`);
+      t.append("tspan").attr("x", slotX(i)).attr("dy", 12).text(m.pub.toFixed(2));
     });
-  shortG.append("text").attr("class", "viz-text").attr("x", CX + hw(352) + 8).attr("y", 340).style("font-size", "11.5px").text("public rank");
-  shortG.append("text").attr("class", "viz-text").attr("x", CX + hw(352) + 8).attr("y", 356).style("font-size", "11.5px").text("· benchmark");
+  shortG.append("text").attr("class", "viz-text").attr("x", CX + hw(322) + 10).attr("y", 340).style("font-size", "11.5px").text("public rank");
+  shortG.append("text").attr("class", "viz-text").attr("x", CX + hw(322) + 10).attr("y", 356).style("font-size", "11.5px").text("· benchmark");
   ownOrder.forEach((m, i) => {
-    ownG.append("text").attr("class", "viz-mono").attr("x", slotX(i)).attr("y", 502).attr("text-anchor", "middle").style("font-size", "10.5px").text(`#${i + 1} · ${m.own.toFixed(2)}`);
+    const t = ownG.append("text").attr("class", "viz-mono").attr("x", slotX(i)).attr("y", 499).attr("text-anchor", "middle").style("font-size", "10.5px");
+    t.append("tspan").text(`#${i + 1}`);
+    t.append("tspan").attr("x", slotX(i)).attr("dy", 12).text(m.own.toFixed(2));
   });
   const pubOfWinner = winner.pubRank + 1;
   const pubLeader = short.find((m) => m.pubRank === 0);

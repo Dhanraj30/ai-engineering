@@ -48,10 +48,11 @@ export function mountSlicing() {
 
   const winA = svg.append("text").attr("class", "viz-label").attr("x", W / 2).attr("y", 430).attr("text-anchor", "middle").style("font-size", "14px");
   const note = svg.append("text").attr("class", "viz-text").attr("x", W / 2).attr("y", 454).attr("text-anchor", "middle").style("font-size", "13px");
-  const legend = svg.append("g").attr("transform", `translate(${W - 214},26)`);
+  // Legend under the grids, clear of the model headings.
+  const legend = svg.append("g").attr("transform", `translate(${W / 2 - 128},392)`);
   [[C.mint, "passed"], [C.white, "failed"]].forEach(([c, t], i) => {
-    legend.append("rect").attr("x", i * 90).attr("y", -10).attr("width", 13).attr("height", 13).attr("fill", c).attr("stroke", C.ink);
-    legend.append("text").attr("class", "viz-text").attr("x", i * 90 + 19).attr("y", 1).style("font-size", "12px").text(`${t} · 10 tickets`);
+    legend.append("rect").attr("x", i * 138).attr("y", -10).attr("width", 13).attr("height", 13).attr("fill", c).attr("stroke", C.ink);
+    legend.append("text").attr("class", "viz-text").attr("x", i * 138 + 19).attr("y", 1).style("font-size", "12px").text(`${t} · 10 tickets`);
   });
 
   function draw(mode, dur = 700) {
