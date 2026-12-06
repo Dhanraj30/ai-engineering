@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agents, Tools &amp; MCP · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of AI agents: the ReAct loop, function calling, why errors compound with every step, workflow patterns, memory, evaluation and the Model Context Protocol." />
+    <meta property="og:title" content="Agents, Tools &amp; MCP" />
+    <meta property="og:description" content="The ReAct loop, why errors compound with every step, the five workflow patterns, memory, and the Model Context Protocol that wires tools in." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Agents, Tools &amp; MCP</h1>
+        <p class="hero-sub">A model that thinks, calls a tool, reads the result and goes round again until the job is done. How that loop works, why it breaks, and the protocol that plugs tools into it.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          A chatbot answers. An <strong>agent</strong> does things. It is a model that perceives an environment and acts on
+          it with tools, deciding its own steps in a loop until the goal is met: look something up, compute, update a
+          record, read what happened, decide what to do next.
+        </p>
+
+        <!-- ============ WHAT IS AN AGENT ============ -->
+        <h2 class="body-header"><span class="marker">What makes something an agent</span></h2>
+        <p class="body-text">Three parts define an agent:</p>
+        <ul class="list">
+          <li><strong>Environment</strong>: where it operates. A codebase, a browser, a company's APIs, a spreadsheet.</li>
+          <li><strong>Tools</strong> (actions): what it can do in that environment.</li>
+          <li><strong>Planner</strong>: the model. It decides which actions to take, in what order, and when to stop.</li>
+        </ul>
+        <p class="body-text">
+          By that definition, <a href="../rag/">RAG</a> is a simple agent whose only tool is "retrieve". Every tool and every
+          bit of autonomy you add makes the system more capable, and also <em>riskier and harder to evaluate</em>. That
+          trade-off runs through everything below.
+        </p>
+        <div class="callout callout--oneline">
+          Agent = environment + tools + planner, looping until done.
+        </div>
+
+        <!-- ============ REACT ============ -->
+        <h2 class="body-header"><span class="marker">The ReAct loop</span></h2>
+        <p class="body-text">
+          The classic way to run that loop is <strong>ReAct</strong>, short for Reason + Act. The model writes a
+          <span class="chip chip--in">thought</span>, takes an <span class="chip chip--hidden">action</span> (a tool call),
+          reads the <span class="chip chip--out">observation</span> (the tool's result), and thinks again, until it decides
+          it is done. Scroll to follow one small support task all the way round.
+        </p>
+      </div>
+
+      <section class="scrolly" id="react-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="react-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>A task and a toolbox</h3>
+            <p>A customer writes: <em>"Order A-1042 arrived late. If it was more than 7 days late, refund it."</em> Along with the message, the model is given three tool descriptions: <code>get_order</code>, <code>date_diff</code> and <code>issue_refund</code>. Everything it knows about this task sits in its <strong>context window</strong>, shown at the bottom.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Thought</h3>
+            <p>The model reasons first: <em>"I need the promised and delivered dates."</em> The thought is just text it writes into the context. Keeping these planning steps visible is one of the cheapest ways to make an agent debuggable.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Action: a tool call</h3>
+            <p>Instead of prose, the model emits a <strong>tool call</strong>: a tool name plus arguments, <code>get_order(order_id="A-1042")</code>. It does not run anything. <em>Your code</em> sees the call, executes it against the order system, and collects the result.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Observation</h3>
+            <p>The result comes back, promised on 2 March and delivered on 12 March, and is <strong>appended to the context</strong>. On the next step the model reads the whole transcript again, now including the evidence.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Round again</h3>
+            <p>Thought: <em>"How many days late is that?"</em> Models are unreliable at date arithmetic, so it calls a tool that is good at it: <code>date_diff</code> returns <code>10</code>. Same loop, different tool: think, act, observe.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>A write action, behind a gate</h3>
+            <p>10 is more than 7, so the model calls <code>issue_refund</code>. Reading data is harmless; moving money is not. This call <strong>pauses for human approval</strong> before your code executes it. Only then does the observation come back: refund <code>R-889</code> issued.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Final answer</h3>
+            <p>With nothing left to do, the model replies in plain text instead of a tool call, and the loop exits. In production you also add <strong>stopping conditions</strong> the model can't talk its way past: a maximum number of steps and a budget.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text">
+          Two things to notice. First, the whole loop is text going into one context window: every thought, call and result
+          is appended, and the model rereads all of it before each step. Second, the model never touched the order system.
+          It <em>asked</em>; your code <em>acted</em>. That split is where every permission check, validation and approval
+          lives.
+        </p>
+
+        <!-- ============ COMPOUNDING ============ -->
+        <h2 class="body-header"><span class="marker">Why errors compound</span></h2>
+        <p class="body-text">
+          Every pass round the loop is another chance to go wrong: the wrong tool, a bad argument, a misread result. And one
+          bad step usually sinks the whole task. If each step succeeds with probability <span class="tex">p</span>, and any
+          failure ends the run, a task of <span class="tex">n</span> steps succeeds with probability
+        </p>
+        <div class="tex-block">P(\text{task succeeds}) = p^{\,n}</div>
+        <p class="body-text">
+          That sounds harmless until you plug in numbers. If each step is 95% accurate, a 10-step task succeeds only about 60%
+          of the time: <span class="tex">0.95^{10} \approx 0.60</span>. Drag the sliders.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame" id="compound-viz"></div>
+        <div class="viz-controls" id="compound-controls"></div>
+        <figcaption class="figure-caption">Left: the exact curve <b>p<sup>n</sup></b> (assuming steps fail independently and any failure ends the run), with 90% and 99% per step for reference. Right: 100 simulated runs; a red square shows the step where that run failed. Try 99% per step, then stretch the task to 40 steps.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          This is why <strong>reliability per step</strong>, <strong>verification</strong> and <strong>short plans</strong>
+          matter so much. Raising each step from 95% to 99% lifts a 10-step task from about 60% to about 90%, and every
+          step you remove is one fewer chance to fail.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Before giving an agent another step, ask whether ordinary code could do that step instead. A step your code
+          does deterministically, such as formatting a date or looking up a fixed ID, stops multiplying into the
+          product.
+        </div>
+
+        <!-- ============ TOOLS ============ -->
+        <h2 class="body-header"><span class="marker">Tools: what an agent can touch</span></h2>
+        <p class="body-text">
+          Tools fall into three families, and the third is different in kind from the first two.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Category</th><th>Purpose</th><th>Examples</th></tr></thead>
+            <tbody>
+              <tr><td><span class="chip chip--sky">Knowledge augmentation</span> (read)</td><td>Get information the model lacks</td><td>Retrieval, web search, SQL read queries, internal APIs, reading email</td></tr>
+              <tr><td><span class="chip chip--mint">Capability extension</span></td><td>Do things models are bad at</td><td>Calculator, code interpreter, unit converter, calendar, translator</td></tr>
+              <tr><td><span class="chip ag-chip--write">Write actions</span></td><td>Change the world</td><td>Send email, update CRM, create ticket, issue refund, commit code</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          Write actions are where the business value is, and where the risk is. A wrong read wastes a step; a wrong write
+          sends the email or moves the money. Gate them with <strong>permissions</strong>, <strong>validation</strong> and
+          <strong>human approval</strong>.
+        </p>
+
+        <h3 class="body-header ag-subhead">How function calling works</h3>
+        <p class="body-text">
+          The mechanism behind every tool call is the same four steps, whichever provider you use:
+        </p>
+        <ol class="list">
+          <li>You describe each tool to the model: a name, a description and JSON-schema parameters.</li>
+          <li>The model replies with a <strong>tool call</strong> (tool name + arguments) instead of plain text.</li>
+          <li>Your code executes the tool and gets the result. The model never executes anything itself.</li>
+          <li>The result is appended to the context and the model continues: another tool call, or a final answer.</li>
+        </ol>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-frame viz-frame--scroll" id="calling-viz"></div>
+        <div class="ag-payload" id="calling-payload"></div>
+        <div class="viz-controls" id="calling-controls"></div>
+        <figcaption class="figure-caption">Step through one tool call. Messages are simplified and provider-neutral, and the order data is illustrative. Watch which column the work happens in at step 3.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3 class="body-header ag-subhead">Design tools for a model to use</h3>
+        <p class="body-text">
+          A model only knows a tool through its definition and whatever the tool sends back. Designing that surface, sometimes
+          called the <strong>agent–computer interface</strong>, deserves the care you would give an API for other developers:
+          clear names and descriptions written for a model, examples of usage, few and non-overlapping tools, concise results,
+          error messages the model can act on, and <em>poka-yoke</em> design that makes mistakes hard to make.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div id="tooldesign"></div>
+        <figcaption class="figure-caption">Two illustrative designs for the same job: changing a support ticket's status. Switch between them; each numbered marker is one design tip.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <!-- ============ PLANNING ============ -->
+        <h2 class="body-header"><span class="marker">Planning, reflection and control flow</span></h2>
+        <p class="body-text">
+          ReAct plans one step at a time. That is one of two choices for <strong>plan generation</strong>: the model can
+          decompose the task all at once and then work through it (<em>plan-then-execute</em>), or decide one step at a time
+          as results arrive (<em>interleaved</em>).
+        </p>
+        <ul class="list">
+          <li><strong>Reflection and error correction.</strong> After an action or a full attempt, the agent (or a separate evaluator) critiques the result and revises: Reflexion-style self-critique, or simply running the tests and reading the errors. Better quality, at the cost of extra calls.</li>
+          <li><strong>Plan → validate → execute.</strong> For risky tasks, generate a plan, validate it with heuristics, another model or a human, and only then execute. Translating a natural-language plan into steps against a fixed set of functions makes it checkable.</li>
+          <li><strong>Control flow.</strong> Plans can be sequential, parallel (independent steps run at the same time), conditional (if/else) or loops ("until the tests pass").</li>
+          <li><strong>Multi-agent systems.</strong> Several specialised agents (planner, researcher, coder, reviewer) coordinate. Useful when sub-tasks need separate contexts or parallelism; it costs more tokens and adds new ways to fail. Don't start here.</li>
+        </ul>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          A coding agent keeps "fixing" a bug that is still there. You can add a reflection step where the model rereads its
+          own diff, or have it run the test suite and read the failures. Which gives it better information to revise with?
+          <details class="check-answer"><summary>Show a hint</summary>The test run. Its feedback comes from the environment, not
+          from the model grading its own work, so it reports what actually happened. Both cost extra calls; tests usually
+          earn them.</details>
+        </div>
+
+        <!-- ============ WORKFLOWS VS AGENTS ============ -->
+        <h2 class="body-header"><span class="marker">Workflows or agents?</span></h2>
+        <p class="body-text">
+          Anthropic's <em>Building effective agents</em> guide draws a line that is worth keeping in your head:
+        </p>
+        <ul class="list">
+          <li><strong>Workflows</strong>: LLMs and tools orchestrated through <em>predefined code paths</em>. Predictable and testable.</li>
+          <li><strong>Agents</strong>: the LLM <em>dynamically directs</em> its own process and tool use. Flexible, and less predictable.</li>
+        </ul>
+        <p class="body-text">
+          Start with the simplest thing that works. Many production "agents" are really workflows, and that is a feature.
+          Every pattern below is built from one block, an LLM augmented with retrieval, tools and memory. Pick one to see how a
+          request flows through it.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="patterns-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="patterns-viz"></div>
+        <div class="ag-pattern-info" id="patterns-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">The building block, the five workflow patterns and the autonomous agent. The animation is a schematic: each dot is a piece of work moving between model calls.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">Four principles hold across all of them:</p>
+        <ul class="list">
+          <li><strong>Keep it simple.</strong> Add a pattern only when a simpler one demonstrably falls short.</li>
+          <li><strong>Make planning visible.</strong> Transparency about what the agent intends to do makes it debuggable and trustworthy.</li>
+          <li><strong>Invest in tool documentation and testing.</strong> The tool definitions are part of the prompt.</li>
+          <li><strong>Add stopping conditions and checkpoints.</strong> Maximum steps, a budget, and human checkpoints before anything that matters.</li>
+        </ul>
+
+        <!-- ============ MEMORY ============ -->
+        <h2 class="body-header"><span class="marker">Memory</span></h2>
+        <p class="body-text">
+          An agent working on anything longer than a single exchange needs to remember things. Memory comes in three kinds,
+          and they live in very different places.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Memory type</th><th>Where it lives</th><th>Example</th></tr></thead>
+            <tbody>
+              <tr><td>Internal knowledge</td><td>Model weights</td><td>General facts learned in training</td></tr>
+              <tr><td>Short-term memory</td><td>The context window</td><td>Current conversation, recent tool results</td></tr>
+              <tr><td>Long-term memory</td><td>External store (vector DB, key–value store, files), retrieved when needed</td><td>User preferences, past tickets, project notes</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          Short-term memory is finite. When the conversation outgrows the window, something has to go, and what you choose to
+          drop decides what the agent forgets. Step through one conversation under three policies.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div id="memory"></div>
+        <div class="viz-controls" id="memory-controls"></div>
+        <figcaption class="figure-caption">An illustrative coding chat with a context window of six messages. Pick a policy, then press <b>Next message</b> until the model answers. Watch what happens to the very first instruction.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">Managing memory comes down to four decisions, plus one duty:</p>
+        <ul class="list">
+          <li><strong>What to save.</strong> Facts, preferences and decisions, not everything. In the demo, the assistant's acknowledgements never reach the store.</li>
+          <li><strong>How to retrieve it.</strong> By recency, relevance or importance.</li>
+          <li><strong>How to handle overflow.</strong> Summarise or drop old turns. FIFO is simple but loses early instructions.</li>
+          <li><strong>How to resolve contradictions.</strong> Newer facts override older ones: "I moved to Berlin" replaces the old city.</li>
+          <li><strong>Privacy.</strong> Memory is stored personal data. Users should be able to see and delete what is kept about them.</li>
+        </ul>
+
+        <!-- ============ FAILURE AND EVALUATION ============ -->
+        <h2 class="body-header"><span class="marker">How agents fail, and how to measure it</span></h2>
+        <p class="body-text">
+          Agent failures sort into three families. Each one suggests what to measure.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Failure</th><th>Examples</th><th>What to measure</th></tr></thead>
+            <tbody>
+              <tr><td>Planning failures</td><td>Invalid tool; valid tool with invalid parameters; wrong parameter values; goal not met; constraints violated (budget, time); thinks it's done when it isn't</td><td>% valid plans, % valid tool calls, % correct parameters, task success rate</td></tr>
+              <tr><td>Tool failures</td><td>Tool returns wrong output; translation from plan to tool call is wrong; tool missing</td><td>Per-tool error rate; test each tool in isolation</td></tr>
+              <tr><td>Efficiency</td><td>Too many steps, loops, cost and time blow-up</td><td>Steps, cost and time per task, against a human baseline</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          To evaluate an agent, build a set of realistic tasks with <strong>known end states</strong>. Score the
+          <strong>outcome</strong> (did the ticket get resolved, do the tests pass?) <em>and</em> the
+          <strong>trajectory</strong> (the tool choice and arguments at each step). Run each task several times, because
+          agents are non-deterministic. Trace every run so you can debug it, and red-team for injection through tool results.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="evaltrace-controls"></div>
+        <div id="evaltrace"></div>
+        <figcaption class="figure-caption">Four illustrative runs of the refund task from the ReAct section. The known end state is "a refund exists for A-1042". Switch from outcome-only scoring to outcome + trajectory and compare runs 1 and 2.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Outcome alone says runs 1 and 2 are equally good. The trajectory shows that run 2 got there through an invalid call
+          and an extra step: more time and money on every run, and a warning sign for harder tasks. Run 3 is the dangerous one: it
+          <em>reports</em> success. Always check the end state in the system, never the agent's word for it.
+        </p>
+
+        <!-- ============ MCP ============ -->
+        <h2 class="body-header"><span class="marker">The Model Context Protocol</span></h2>
+        <div class="callout callout--oneline">
+          MCP is an open protocol that standardises how AI applications connect to tools and data: "USB-C for AI integrations".
+        </div>
+        <p class="body-text">
+          Anthropic introduced MCP in November 2024. In December 2025 it was donated to the Linux Foundation's Agentic AI
+          Foundation, and most major AI platforms now support it.
+        </p>
+        <p class="body-text">
+          It exists because of a multiplication. Without a standard, every app needs custom glue code for every tool:
+          <span class="tex">M \times N</span> integrations. With MCP, a tool provider writes <em>one server</em> and any
+          MCP-capable application can use it, so the count drops to <span class="tex">M + N</span>.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame" id="mxn-viz"></div>
+        <div class="viz-controls" id="mxn-controls"></div>
+        <figcaption class="figure-caption">Drag the number of apps and tools. Each line is one integration somebody has to build and maintain. App and tool names are examples.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">MCP has three roles:</p>
+        <ul class="list">
+          <li><strong>Host</strong>: the AI application the user interacts with, such as a chat app, an IDE or an agent.</li>
+          <li><strong>Client</strong>: a connector inside the host. There is one client per server connection.</li>
+          <li><strong>Server</strong>: a program that exposes capabilities, such as a GitHub server, a Postgres server or your company's CRM server.</li>
+        </ul>
+        <p class="body-text">
+          A server exposes three kinds of thing, called <strong>primitives</strong>. What separates them is <em>who is in
+          control</em>: the model, the application or the user. Click each one.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="mcparch-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="mcparch-viz"></div>
+        <div class="ag-pattern-info" id="mcparch-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">One host, three clients, three servers. Highlighted in orange: the primitive you picked and who controls it. Server names and transports are examples.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Primitive</th><th>Controlled by</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td>Tools</td><td>The model decides when to call</td><td>Actions/functions with JSON-schema inputs (<code>tools/list</code>, <code>tools/call</code>)</td></tr>
+              <tr><td>Resources</td><td>The application decides what to include</td><td>Read-only data identified by URIs (files, records, schemas)</td></tr>
+              <tr><td>Prompts</td><td>The user chooses</td><td>Reusable prompt templates and workflows (e.g. slash commands)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          The traffic also runs the other way. Clients can offer features to servers: <strong>sampling</strong> (the server
+          asks the host's model to generate text), <strong>roots</strong> (advisory filesystem or URI boundaries the server
+          should work within: guidance, not a security boundary) and <strong>elicitation</strong> (the server asks the user
+          for input).
+        </p>
+      </div>
+
+      <!-- ============ MCP SESSION (dark) ============ -->
+      <section class="section-dark" id="mcp-session">
+        <div class="prose">
+          <h2 class="body-header">Inside an MCP session</h2>
+          <p class="body-text">
+            Under the hood, MCP messages are <strong>JSON-RPC 2.0</strong>: small JSON objects with a <code>method</code>, an
+            <code>id</code> when a reply is expected, and <code>params</code> or a <code>result</code>. Scroll to follow one
+            connection from first contact to a tool call, using the order lookup from earlier.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="session-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="session-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Connect over a transport</h3>
+              <p>The host creates one client for this server. Two transports: <strong>stdio</strong> runs the server as a local process, and its credentials usually come from the environment. <strong>Streamable HTTP</strong> reaches a remote server; authorisation is optional in the spec and, when used, is based on <strong>OAuth 2.1</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>The initialize handshake</h3>
+              <p>Every session starts with <code>initialize</code>. Both sides <strong>declare their capabilities</strong>: the client says what it can offer (sampling, roots, elicitation), the server says what it exposes (tools, resources, prompts). A notification confirms the session is ready.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Discovery: tools/list</h3>
+              <p>The client asks what tools exist. Each comes back with a name, a description and a JSON-schema for its inputs: exactly the tool definitions from function calling. The host hands them to the model.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>The model decides: tools/call</h3>
+              <p>Tools are model-controlled, so the model chooses to call <code>get_order</code>. The host routes the call to the right client, which sends <code>tools/call</code> with the name and arguments. The server runs it against the real system.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>The result goes into context</h3>
+              <p>The server replies with content, and the host appends it to the model's context, just as in the ReAct loop. Treat it as <strong>untrusted</strong>: whatever text a tool returns, the model will read as if it were part of the conversation.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>The server asks back</h3>
+              <p>If the client declared the capability, the server can send requests the other way: <strong>sampling</strong> to borrow the host's model, or <strong>elicitation</strong> to ask the user a question. Both go through the host, so the host decides what to allow.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout callout--analogy">
+            <span class="callout-label">Analogy · USB-C</span>
+            Without a shared plug, every device needs its own cable for every computer. With one, each side builds to the
+            standard once. MCP is that plug for tools: a server written once works in every MCP-capable host.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ GUARDRAILS ============ -->
+        <h2 class="body-header"><span class="marker">Least privilege and human approval</span></h2>
+        <p class="body-text">
+          MCP servers, and agent tools in general, are code with access to real systems. The security rules follow from that:
+        </p>
+        <ul class="list">
+          <li><strong>Install only trusted servers.</strong></li>
+          <li><strong>Apply least privilege.</strong> Give an agent only the tools and permissions its job needs.</li>
+          <li><strong>Require user approval for sensitive tool calls.</strong></li>
+          <li><strong>Treat tool outputs as untrusted.</strong> A web page, an email or a ticket can carry instructions aimed at your model: <em>indirect prompt injection</em>.</li>
+          <li><strong>Watch for tool poisoning</strong>: malicious instructions hidden inside a tool's own description.</li>
+        </ul>
+        <p class="body-text">
+          Here is why the first three matter more than any prompt. A support agent summarises a ticket, and the ticket text
+          contains an instruction for the model. Assume the model falls for it. Turn on the defences and see where the attack
+          stops.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="guard-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="guard-viz"></div>
+        <div class="ag-verdict" id="guard-verdict" aria-live="polite"></div>
+        <figcaption class="figure-caption">An illustrative indirect prompt injection. The model is assumed to follow the injected text; the question is what stops it. Both defences sit outside the model.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Neither defence asks the model to behave. Least privilege removes the dangerous capability altogether; approval puts
+          a person between a proposed write and its execution. You cannot prompt your way to safety, but you can design the
+          tool surface so that a fooled model has little it can do.
+        </p>
+        <p class="body-text">
+          One neighbouring idea: agent-to-agent protocols, such as Google's <strong>A2A</strong>, address communication
+          <em>between agents</em>. MCP addresses the connection between an agent and its <em>tools and data</em>.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          List every tool your agent can call and mark each one read, capability or write. Every write tool needs an answer to
+          two questions: does this agent really need it, and who approves it before it runs?
+        </div>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          Your agent runs a 12-step research task that succeeds about half the time. Name three changes, from this article, that
+          would raise the success rate without changing the model.
+          <details class="check-answer"><summary>Show a hint</summary>Shorten the plan (fewer steps compound less); raise
+          per-step reliability with clearer tool definitions, concise results and actionable errors; add verification such as
+          checking each result or running tests; and consider whether a fixed workflow could replace part of the open-ended
+          loop.</details>
+        </div>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>In eight lines</span></div>
+          <ol>
+            <li>Agent = environment + tools + planner, looping until done. Errors compound: <span class="tex">0.95^{10} \approx 0.60</span>.</li>
+            <li>Tools: read (knowledge), capability extension, write actions. Gate the writes.</li>
+            <li>Function calling: the model proposes the call; your code executes it and appends the result.</li>
+            <li>ReAct loop: thought → action → observation. Add reflection, plan validation and stopping conditions.</li>
+            <li>Workflows (predefined paths) vs agents (model-directed). Patterns: chaining, routing, parallelization, orchestrator–workers, evaluator–optimizer.</li>
+            <li>Evaluate the outcome and the trajectory; run each task several times; trace everything.</li>
+            <li>Memory: weights (internal), context window (short-term), external store (long-term).</li>
+            <li>MCP: host–client–server; tools (model-controlled), resources (app-controlled), prompts (user-controlled); JSON-RPC 2.0 over stdio or Streamable HTTP (optional OAuth 2.1).</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 6, "RAG and Agents".</li>
+          <li>Erik Schluntz and Barry Zhang, "Building effective agents", Anthropic, December 2024.</li>
+          <li>Yao et al., "ReAct: Synergizing Reasoning and Acting in Language Models", 2022.</li>
+          <li>Shinn et al., "Reflexion: Language Agents with Verbal Reinforcement Learning", 2023.</li>
+          <li>Anthropic, "Introducing the Model Context Protocol", November 2024.</li>
+          <li>Model Context Protocol specification and documentation, modelcontextprotocol.io.</li>
+          <li>OWASP GenAI Security Project, "OWASP Top 10 for LLM Applications", version 2025 (prompt injection, excessive agency).</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

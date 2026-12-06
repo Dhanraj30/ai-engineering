@@ -148,4 +148,4 @@ export function neighbours(slug, count = 3) {
 }
 
 /** Pages that are built and linkable. Cards for the rest show "Coming soon". */
-export const READY = new Set(["ai-engineering", "llms", "evaluation", "rag", "finetuning", "production", "fde", "interview", "projects", "cheatsheet"]);
+export const READY = new Set(["ai-engineering", "llms", "evaluation", "prompting", "rag", "agents", "finetuning", "production", "fde", "interview", "projects", "cheatsheet"]);

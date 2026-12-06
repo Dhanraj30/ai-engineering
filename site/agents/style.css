@@ -1,0 +1,687 @@
+/* Page-specific styles for the agents, tools & MCP article. */
+
+.ag-subhead {
+  margin-top: 2.75rem;
+  font-size: 1.05rem;
+}
+
+.ag-chip--write {
+  background: var(--salmon);
+}
+
+/* White halos read as smudges on the dark section: use the background colour there. */
+.section-dark .halo {
+  stroke: var(--ink-dark);
+}
+
+/* Two SVG panels side by side, stacked on phones. */
+.ag-split {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+
+.ag-split--even {
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 700px) {
+  .ag-split,
+  .ag-split--even {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Function-calling payload panel ---------- */
+.ag-payload {
+  margin-top: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+}
+
+.ag-payload-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: var(--font-heavy);
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ag-payload-head b {
+  font-weight: 900;
+}
+
+.ag-payload-num {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 0.35em;
+  background: var(--orange);
+  color: var(--ink-dark);
+  text-align: center;
+}
+
+.ag-payload p {
+  margin: 0.4rem 0 0.6rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.ag-payload pre,
+.td-code {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  overflow-x: auto;
+  background: var(--paper);
+  border-left: 4px solid var(--magenta);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+/* ---------- Tool design ---------- */
+.td {
+  padding: 1rem;
+  border: 4px solid var(--stone);
+  background: var(--white);
+  background-image: var(--grid-paper);
+}
+
+.td-top {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 0.9rem;
+}
+
+.td-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 0.9rem;
+}
+
+.td-card {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 2px solid var(--ink);
+  background: var(--white);
+}
+
+.td-head {
+  margin-bottom: 0.5rem;
+  font-family: var(--font-heavy);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.td-sub {
+  margin: 0.6rem 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.td-sub:first-of-type {
+  margin-top: 0;
+}
+
+.td-k {
+  font-weight: 600;
+  color: var(--sea);
+}
+
+.td-c {
+  opacity: 0.6;
+}
+
+.td-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45em;
+  height: 1.45em;
+  margin-left: 0.25em;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  font-family: var(--font-heavy);
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.td[data-mode="bad"] .td-mark {
+  background: var(--salmon);
+}
+
+.td[data-mode="good"] .td-mark {
+  background: var(--mint);
+}
+
+.td[data-mode="bad"] .td-code {
+  border-left-color: var(--red);
+}
+
+.td[data-mode="good"] .td-code {
+  border-left-color: var(--good);
+}
+
+.td-tips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem 1.2rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.td-tips li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.td-tips .td-mark {
+  flex: none;
+  margin: 0.05em 0 0;
+}
+
+@media (max-width: 760px) {
+  .td-grid,
+  .td-tips {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Pattern / primitive info panels ---------- */
+.ag-pattern-info {
+  max-width: var(--max-width);
+  min-height: 9.5rem;
+  margin: 0.9rem auto 0;
+  padding: 0.85rem 1.1rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  font-size: 0.97rem;
+  line-height: 1.55;
+}
+
+.ag-pattern-info h4 {
+  margin: 0.15rem 0 0.35rem;
+  font-family: var(--font-heavy);
+  font-size: 1.05rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ag-pattern-info p + p {
+  margin-top: 0.35rem;
+}
+
+.ag-ex {
+  opacity: 0.75;
+  font-size: 0.9rem;
+}
+
+.ag-kind {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1.5px solid var(--ink);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ag-kind b {
+  font-weight: 800;
+}
+
+.ag-kind--block {
+  background: var(--cyan);
+}
+
+.ag-kind--workflow {
+  background: var(--banana);
+}
+
+.ag-kind--agent {
+  background: var(--magenta);
+}
+
+/* ---------- Memory ---------- */
+.mem {
+  padding: 1rem;
+  border: 4px solid var(--stone);
+  background: var(--white);
+  background-image: var(--grid-paper);
+}
+
+.mem-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 1rem;
+}
+
+.mem-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.mem-head b {
+  font-family: var(--font-heavy);
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mem-head span {
+  font-size: 0.78rem;
+  opacity: 0.7;
+}
+
+.mem-win {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+}
+
+.mem-slots {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mem-slot {
+  display: flex;
+  align-items: stretch;
+  min-height: 2.35rem;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  font-size: 0.88rem;
+  line-height: 1.3;
+}
+
+.mem-slot--empty {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  border-color: var(--stone);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.mem-tag {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 5.2rem;
+  border-right: 2px solid var(--ink);
+  font-family: var(--font-heavy);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mem-slot--user .mem-tag { background: var(--peach); }
+.mem-slot--model .mem-tag { background: var(--magenta); }
+.mem-slot--summary .mem-tag { background: var(--banana); }
+.mem-slot--memory .mem-tag { background: var(--cyan); }
+
+.mem-text {
+  flex: 1;
+  padding: 0.35rem 0.55rem;
+}
+
+.mem-text i {
+  margin-right: 0.4em;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-style: normal;
+  opacity: 0.55;
+}
+
+.mem-slot.is-key .mem-text {
+  background: rgba(255, 223, 80, 0.35);
+  font-weight: 600;
+}
+
+.mem-slot.is-new {
+  box-shadow: inset 5px 0 0 var(--orange);
+  animation: mem-in 0.45s var(--ease);
+}
+
+@keyframes mem-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: none; }
+}
+
+.mem-dropped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.8rem;
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+}
+
+.mem-dlabel {
+  font-family: var(--font-heavy);
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mem-drop {
+  padding: 0 0.4em;
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.mem-drop.is-key {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--white);
+  opacity: 1;
+}
+
+.mem-side {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.mem-box {
+  padding: 0.75rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  transition: opacity var(--t-med);
+}
+
+.mem-store.is-off {
+  opacity: 0.5;
+}
+
+.mem-weights {
+  border-style: dashed;
+}
+
+.mem-facts {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mem-fact {
+  padding: 0.3rem 0.5rem;
+  border: 2px solid var(--ink);
+  background: var(--cyan);
+}
+
+.mem-fact.is-new {
+  animation: mem-in 0.45s var(--ease);
+  box-shadow: inset 5px 0 0 var(--orange);
+}
+
+.mem-fact.is-hit {
+  background: var(--orange);
+}
+
+.mem-fact--off {
+  border-style: dashed;
+  border-color: var(--stone);
+  background: transparent;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.mem-answer {
+  margin-top: 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.mem-answer.is-ok {
+  box-shadow: 6px 6px 0 var(--mint);
+}
+
+.mem-answer.is-bad {
+  box-shadow: 6px 6px 0 var(--red);
+}
+
+.mem-verdict {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-family: var(--font-heavy);
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mem-answer code {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .mem-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Evaluation runs ---------- */
+.et {
+  padding: 1rem;
+  border: 4px solid var(--stone);
+  background: var(--white);
+  background-image: var(--grid-paper);
+  font-size: 0.9rem;
+}
+
+.et-task {
+  margin-bottom: 0.8rem;
+  line-height: 1.5;
+}
+
+.et-task b {
+  margin-right: 0.35em;
+  font-family: var(--font-heavy);
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.et-row {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr 15rem;
+  gap: 0.4rem 0.9rem;
+  align-items: center;
+  padding: 0.6rem 0.7rem;
+  border: 2px solid var(--ink);
+  background: var(--white);
+}
+
+.et-row + .et-row {
+  margin-top: 6px;
+}
+
+.et-name {
+  font-family: var(--font-heavy);
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.et-traj {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.et-hidden {
+  padding: 0.25rem 0.5rem;
+  border: 2px dashed var(--stone);
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.et-chip {
+  padding: 2px 6px;
+  border: 1.5px solid var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
+.et-chip b {
+  margin-left: 0.2em;
+}
+
+.et-chip--read { background: var(--cyan); }
+.et-chip--capability { background: var(--mint); }
+.et-chip--write { background: var(--salmon); }
+.et-chip--answer { background: var(--orange); }
+.et-chip--stop { background: var(--stone); }
+
+.et-chip.is-bad {
+  outline: 3px solid var(--red);
+  outline-offset: -1px;
+}
+
+.et-chip.is-bad b {
+  color: var(--rose);
+}
+
+.et-chip.is-repeat {
+  opacity: 0.55;
+}
+
+.et-arrow {
+  font-size: 0.75rem;
+  opacity: 0.5;
+}
+
+.et-score {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.et-out {
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.et-out.is-ok { background: var(--mint); }
+.et-out.is-bad { background: var(--red); color: var(--white); }
+
+.et-metric {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.et-diag {
+  grid-column: 2 / -1;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+.et-summary {
+  margin-top: 0.8rem;
+  padding: 0.5rem 0.7rem;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 760px) {
+  .et-row {
+    grid-template-columns: 1fr;
+  }
+
+  .et-diag {
+    grid-column: auto;
+  }
+}
+
+/* ---------- Guardrail verdict ---------- */
+.ag-verdict {
+  max-width: var(--max-width);
+  min-height: 3.6rem;
+  margin: 0.9rem auto 0;
+  padding: 0.7rem 1rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.ag-verdict.is-ok {
+  box-shadow: 6px 6px 0 var(--mint);
+}
+
+.ag-verdict.is-bad {
+  box-shadow: 6px 6px 0 var(--red);
+}
+
+/* Body text is light (300), so plain <b> only reaches 400: make it properly bold in widgets. */
+.ag-payload b,
+.ag-pattern-info b,
+.ag-verdict b,
+.td b,
+.mem b,
+.et b {
+  font-weight: 700;
+}
+
+/* ---------- Check-yourself hint ---------- */
+.check-answer {
+  margin-top: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.check-answer summary {
+  font-weight: 700;
+  cursor: pointer;
+}

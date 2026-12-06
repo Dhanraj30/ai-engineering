@@ -95,7 +95,7 @@
         <figure class="figure figure--wide reveal">
           <div class="viz-frame" id="template-viz"></div>
           <div class="viz-controls" id="template-controls"></div>
-          <figcaption class="figure-caption">The same three messages flattened with two real templates, ChatML and Llama 3. Pick <b>Wrong template</b> to send ChatML to a model trained on Llama 3: the role markers become ordinary text (token splits illustrative).</figcaption>
+          <figcaption class="figure-caption">The same three messages flattened with two real templates, ChatML and Llama 3. Pick <b>Wrong template</b> to send ChatML to a model trained on Llama 3: the role markers become ordinary text (token splits and replies are illustrative).</figcaption>
         </figure>
         <p class="body-text">
           Hosted APIs apply the template for you. When you self-host an open model, a wrong template does not throw an
@@ -113,9 +113,9 @@
           <span class="marker">context rot</span>.
         </p>
         <figure class="figure reveal">
-          <div class="viz-frame" id="needle-viz"></div>
+          <div class="viz-frame viz-frame--scroll" id="needle-viz"></div>
           <div class="viz-controls" id="needle-controls"></div>
-          <figcaption class="figure-caption">Drag the orange <b>needle</b> (the one document that holds the answer) along the context, or use the slider. Then fill the window. The U-shape follows Liu et al. (2023); the curve itself is <b>illustrative</b>, not their data.</figcaption>
+          <figcaption class="figure-caption">Drag the orange <b>needle</b> (the one document that holds the answer) along the context, or use the slider. Then fill the window, and <b>run a needle probe</b> to plant it at every depth. The U-shape follows Liu et al. (2023); the curve itself is <b>illustrative</b>, not their data.</figcaption>
         </figure>
         <p class="body-text">The practical rules follow directly from the shape of that curve:</p>
         <ul class="list">
@@ -175,7 +175,7 @@
         </p>
         <figure class="figure figure--wide reveal">
           <div class="viz-controls" id="budget-top"></div>
-          <div class="viz-frame" id="budget-viz"></div>
+          <div class="viz-frame viz-frame--scroll" id="budget-viz"></div>
           <div class="viz-controls budget-sliders" id="budget-sliders"></div>
           <div class="viz-controls" id="budget-actions"></div>
           <figcaption class="figure-caption">Each slider is one thing competing for the window. Try the <b>coding agent</b> preset, then <b>Compact history</b> and <b>Clear old tool results</b>. Token counts and the warning bands are <b>illustrative</b>.</figcaption>
@@ -260,7 +260,7 @@
         </p>
         <figure class="figure figure--wide reveal">
           <div class="viz-frame" id="attacks-viz"></div>
-          <figcaption class="figure-caption">The five attack types from the notes. Each scenario shows an <b>illustrative, undefended</b> app so you can see what goes wrong; harmful content is redacted.</figcaption>
+          <figcaption class="figure-caption">Five common attack types. Each scenario shows an <b>illustrative, undefended</b> app so you can see what goes wrong; harmful content is redacted.</figcaption>
         </figure>
         <p class="body-text">
           One of these is in a class of its own. With <strong>indirect prompt injection</strong>, the attacker never talks to
@@ -268,9 +268,9 @@
           tool result.
         </p>
         <figure class="figure reveal">
-          <div class="viz-frame" id="inject-viz"></div>
+          <div class="viz-frame viz-frame--scroll" id="inject-viz"></div>
           <div class="viz-controls" id="inject-controls"></div>
-          <figcaption class="figure-caption">An undefended browsing agent. The page looks harmless to a human; the injected line is hidden text. Press <b>Play</b> to watch data and instructions mix in one context.</figcaption>
+          <figcaption class="figure-caption">An undefended browsing agent. The page looks harmless to a human; the injected line is hidden text. Press <b>Play</b> to watch data and instructions mix in one context, and <b>Show hidden text</b> to see what the human missed. The scenario is <b>illustrative</b>.</figcaption>
         </figure>
         <div class="callout callout--warn">
           <span class="callout-label">Why agents raise the stakes</span>
