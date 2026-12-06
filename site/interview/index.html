@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Questions &amp; Answers · AIE</title>
+    <meta name="description" content="130 short AI engineering questions with crisp answers, one per idea in the articles. Test yourself: flip, filter, shuffle and keep track of the ones you know cold." />
+    <meta property="og:title" content="Questions &amp; Answers" />
+    <meta property="og:description" content="A self-test deck of 130 questions with crisp answers, from tokens and attention to forward-deployed scenarios. Flashcards, search and progress tracking." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker>Part F · Questions &amp; Answers · Self-test</p>
+        <h1 class="hero-title">Questions &amp; Answers</h1>
+        <p class="hero-sub">130 short questions with crisp answers, one per idea in the articles. Test yourself, check your understanding, and keep track of the ones you know cold.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          Reading an article and understanding it feel the same from the inside. The quickest way to tell them apart is
+          to close the article and try to explain the idea yourself: a crisp definition, an example, and the trade-off.
+          Whatever you can't say yet is what to read again.
+        </p>
+        <p class="body-text">
+          This deck collects <strong>130 questions</strong> from the revision notes across ten topics, from
+          LLM internals and sampling through RAG, agents, finetuning, evaluation and serving to production
+          architecture and forward-deployed scenarios. Each answer is the one from the notes, word for word.
+        </p>
+
+        <h2 class="body-header"><span class="marker">How to test yourself</span></h2>
+        <p class="body-text">
+          <strong>Cover the answer, say yours out loud in under a minute, then compare.</strong> Saying it out loud matters:
+          an explanation that sounds complete in your head usually has a gap you only hear when you speak. And a strong
+          answer has a shape.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <ol class="method" aria-label="The shape of a strong answer">
+            <li class="method-step" style="--tone: var(--peach)"><span class="method-n">1</span><b>One-sentence definition</b><span>What it is, in plain words.</span></li>
+            <li class="method-step" style="--tone: var(--magenta)"><span class="method-n">2</span><b>Concrete example</b><span>Where you would see it or use it.</span></li>
+            <li class="method-step" style="--tone: var(--banana)"><span class="method-n">3</span><b>The trade-off</b><span>What it costs, and when you would not.</span></li>
+          </ol>
+          <div class="method-clock" aria-hidden="true"><span></span><b>under 60 s</b></div>
+          <figcaption class="figure-caption">A strong answer = <b>one-sentence definition → concrete example → the trade-off</b>. The deck below ends every answer with that check, and the 60-second timer keeps you honest.</figcaption>
+        </figure>
+        <p class="body-text">
+          Mark each card <strong>Knew it</strong> or <strong>Review again</strong>. Your marks stay in this browser, so you
+          can come back after the next article, filter to <em>To review</em> and work only on the gaps.
+        </p>
+      </div>
+
+      <!-- ============ THE DECK (dark band) ============ -->
+      <section class="section-dark deck-band" id="deck" aria-labelledby="deck-title">
+        <div class="deck-head">
+          <h2 class="body-header" id="deck-title"><span class="marker">The deck</span></h2>
+          <p class="body-text">
+            Pick a topic or search for a term, then work through the cards. Use the keyboard: <kbd>Space</kbd> flips,
+            <kbd>←</kbd> <kbd>→</kbd> move, <kbd>K</kbd> means you knew it and <kbd>R</kbd> puts it on the review pile.
+            Switch to <em>Read list</em> to read a whole topic at once.
+          </p>
+        </div>
+        <div id="deck-app"></div>
+      </section>
+
+      <!-- ============ CODING PROMPTS ============ -->
+      <div class="prose">
+        <h2 class="body-header"><span class="marker">Build it to know it</span></h2>
+        <p class="body-text">
+          Some ideas only stick once you have built them. The notes list ten small but real systems, each sized for
+          45–60 minutes with tests. Tick them off as you go.
+        </p>
+      </div>
+      <figure class="figure figure--narrow reveal">
+        <div class="viz-frame" id="coding"></div>
+        <figcaption class="figure-caption">The ten practical coding prompts from section F11 of the notes. Your ticks are saved in this browser.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>How to use this deck</span></div>
+          <ol>
+            <li>Cover the answer, say yours out loud in under a minute, then compare.</li>
+            <li>A strong answer = one-sentence definition → concrete example → the trade-off.</li>
+            <li>Ten topics: internals, sampling, prompting, RAG, agents, finetuning, evaluation, inference, production, FDE scenarios.</li>
+            <li>Build each coding prompt in 45–60 minutes, with tests.</li>
+            <li>Come back later, filter to <em>To review</em> and work only on the gaps.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li><em>AI Engineering, GenAI &amp; Forward Deployed Engineer</em> revision notes, Part F (questions, answers and the F11 practical coding prompts).</li>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly Media, 2025.</li>
+          <li>Anthropic, "Building effective agents" (Dec 2024) and "Effective context engineering for AI agents" (Sep 2025).</li>
+          <li>Model Context Protocol specification and docs, <a href="https://modelcontextprotocol.io">modelcontextprotocol.io</a>.</li>
+          <li>OWASP GenAI Security Project, <a href="https://genai.owasp.org">Top 10 for LLM Applications 2025</a>.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

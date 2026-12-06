@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.mark{transform-box:fill-box;transform-origin:center;animation:pop 3.5s ease-out infinite}
+     @keyframes pop{0%,10%{transform:scale(0)}20%,85%{transform:scale(1)}100%{transform:scale(0)}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<g><rect x="90" y="90" width="185" height="150" fill="#fff" class="s"/>
+        <rect x="110" y="118" width="120" height="12" fill="#d4dada"/><rect x="110" y="142" width="140" height="12" fill="#d4dada"/><rect x="110" y="166" width="90" height="12" fill="#d4dada"/>
+        <g class="mark" style="animation-delay:0s"><circle cx="240" cy="208" r="26" fill="#38ef7d" class="s"/>
+        <text x="240" y="219" font-size="30" text-anchor="middle">✓</text></g></g><g><rect x="305" y="90" width="185" height="150" fill="#fff" class="s"/>
+        <rect x="325" y="118" width="120" height="12" fill="#d4dada"/><rect x="325" y="142" width="140" height="12" fill="#d4dada"/><rect x="325" y="166" width="90" height="12" fill="#d4dada"/>
+        <g class="mark" style="animation-delay:0.35s"><circle cx="455" cy="208" r="26" fill="#ffad97" class="s"/>
+        <text x="455" y="219" font-size="30" text-anchor="middle">✗</text></g></g><g><rect x="520" y="90" width="185" height="150" fill="#fff" class="s"/>
+        <rect x="540" y="118" width="120" height="12" fill="#d4dada"/><rect x="540" y="142" width="140" height="12" fill="#d4dada"/><rect x="540" y="166" width="90" height="12" fill="#d4dada"/>
+        <g class="mark" style="animation-delay:0.7s"><circle cx="670" cy="208" r="26" fill="#38ef7d" class="s"/>
+        <text x="670" y="219" font-size="30" text-anchor="middle">✓</text></g></g><g><rect x="90" y="275" width="185" height="150" fill="#fff" class="s"/>
+        <rect x="110" y="303" width="120" height="12" fill="#d4dada"/><rect x="110" y="327" width="140" height="12" fill="#d4dada"/><rect x="110" y="351" width="90" height="12" fill="#d4dada"/>
+        <g class="mark" style="animation-delay:1.0499999999999998s"><circle cx="240" cy="393" r="26" fill="#38ef7d" class="s"/>
+        <text x="240" y="404" font-size="30" text-anchor="middle">✓</text></g></g><g><rect x="305" y="275" width="185" height="150" fill="#fff" class="s"/>
+        <rect x="325" y="303" width="120" height="12" fill="#d4dada"/><rect x="325" y="327" width="140" height="12" fill="#d4dada"/><rect x="325" y="351" width="90" height="12" fill="#d4dada"/>
+        <g class="mark" style="animation-delay:1.4s"><circle cx="455" cy="393" r="26" fill="#ffad97" class="s"/>
+        <text x="455" y="404" font-size="30" text-anchor="middle">✗</text></g></g><g><rect x="520" y="275" width="185" height="150" fill="#fff" class="s"/>
+        <rect x="540" y="303" width="120" height="12" fill="#d4dada"/><rect x="540" y="327" width="140" height="12" fill="#d4dada"/><rect x="540" y="351" width="90" height="12" fill="#d4dada"/>
+        <g class="mark" style="animation-delay:1.75s"><circle cx="670" cy="393" r="26" fill="#38ef7d" class="s"/>
+        <text x="670" y="404" font-size="30" text-anchor="middle">✓</text></g></g>
+</svg>

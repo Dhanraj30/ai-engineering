@@ -1,0 +1,880 @@
+/* Page-specific styles for the Cheat Sheet & Glossary. */
+
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0 6px;
+  border: 1.5px solid currentColor;
+  border-bottom-width: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+
+mark {
+  padding: 0 0.08em;
+  background: var(--banana);
+  color: var(--ink-dark);
+}
+
+/* ---------- On this page ---------- */
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: var(--max-width);
+  margin: 1.75rem auto 0;
+}
+
+.toc a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 5px 12px 5px 6px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.toc a span {
+  padding: 0 0.35em;
+  background: var(--banana);
+  color: var(--ink-dark);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+
+#formulas,
+#numbers,
+#glossary,
+#reading {
+  scroll-margin-top: 1.5rem;
+}
+
+/* ---------- H1 formula cards ---------- */
+.fx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 1.4rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  list-style: none;
+  text-transform: uppercase;
+}
+
+.fx-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.fx-legend li::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--ink);
+  background: var(--tone);
+}
+
+.fx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  align-items: start;
+  gap: 1.75rem 1.6rem;
+}
+
+.fx {
+  perspective: 1600px;
+  padding: 0 8px 8px 0; /* room for the hard shadow */
+}
+
+.fx-inner {
+  position: relative;
+  display: grid;
+  transform-style: preserve-3d;
+  /* symmetric easing so the card is edge-on at the midpoint, when the faces swap */
+  transition: transform 0.6s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+
+/* Only one face sets the card's height: the front, until the flip passes
+   its midpoint, then the calculator. The other face is pinned over it. */
+.fx-back,
+.fx.is-backflow .fx-front {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.fx.is-backflow .fx-back {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+}
+
+.fx.is-flipped .fx-inner {
+  transform: rotateY(180deg);
+}
+
+.fx-face {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  min-width: 0;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  box-shadow: 7px 7px 0 var(--tone);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.fx-back {
+  background: var(--white);
+  background-image: var(--grid-paper);
+  transform: rotateY(180deg);
+}
+
+.fx-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  padding: 0.55rem 0.8rem 0.5rem;
+  border-bottom: 3px solid var(--ink);
+  background: var(--tone);
+}
+
+.fx-n {
+  padding: 0 0.35em;
+  background: var(--ink);
+  color: var(--white);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fx-head h3 {
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.fx-fam,
+.fx-src {
+  grid-column: 2;
+  justify-self: start;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.fx-src {
+  padding: 0 0.45em;
+  border: 1.5px solid var(--ink);
+  background: var(--white);
+  opacity: 1;
+}
+
+.fx-src--notes {
+  background: var(--mint);
+}
+
+.fx-src--illustrative {
+  border-style: dashed;
+}
+
+.fx-math {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 132px;
+  padding: 1rem 0.75rem;
+  overflow-x: auto;
+  background-image: var(--grid-paper);
+}
+
+.fx-math .tex-block {
+  max-width: 100%;
+  margin: 0;
+  font-size: 1.08rem;
+}
+
+.fx-gist {
+  min-height: 4.35em; /* three lines, so fronts line up across a row */
+  padding: 0 1rem;
+  margin: 0.2rem 0 0.9rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.fx-foot {
+  min-height: 3.35rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: auto;
+  padding: 0.7rem 1rem 0.85rem;
+  border-top: 1.5px dashed var(--stone);
+}
+
+.fx-link {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.fx-nocalc {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+/* calculator side */
+.calc-formula {
+  padding: 0.7rem 1rem 0;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.calc-src {
+  padding: 0.15rem 1rem 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.calc-presets {
+  padding: 0.55rem 1rem 0;
+}
+
+.calc-presets .btn {
+  padding: 2px 8px;
+  font-size: 0.74rem;
+}
+
+.calc-ins {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: 0.45rem 0.55rem;
+  padding: 0.65rem 1rem 0;
+}
+
+.calc-in {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.calc-in span {
+  overflow: hidden;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.calc-in i {
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.75;
+}
+
+.calc-in input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+.calc-in input.is-bad {
+  border-color: var(--red);
+}
+
+.calc-out {
+  padding: 0.75rem 1rem 0.2rem;
+}
+
+.calc-big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.55rem;
+}
+
+.calc-big b {
+  padding: 0 0.2em;
+  border: 2.5px solid var(--ink);
+  background: var(--banana);
+  font-family: var(--font-heavy);
+  font-size: 1.7rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.calc-big span {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.calc-work {
+  margin-top: 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  opacity: 0.85;
+}
+
+.calc-viz {
+  margin-top: 0.5rem;
+}
+
+.calc-viz svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 130px;
+  overflow: visible;
+}
+
+.calc-viz svg.calc-viz-sq {
+  width: 130px;
+  margin: 0 auto;
+}
+
+.calc-note {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+/* ---------- H2 number tiles ---------- */
+.nums-controls {
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.num-score {
+  min-width: 18rem;
+  font-size: 0.85rem;
+}
+
+.nums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0 8px 8px 0;
+  list-style: none;
+}
+
+.num-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 175px;
+  padding: 0.9rem 1.05rem 1rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  box-shadow: 6px 6px 0 var(--tone);
+  transition: transform var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease);
+}
+
+.num-tile:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 9px 9px 0 var(--tone);
+}
+
+.num-fact {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.num-ans {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.num-big {
+  align-self: flex-start;
+  padding: 0 0.1em;
+  background-image: linear-gradient(transparent 60%, var(--tone) 60%);
+  font-family: var(--font-heavy);
+  font-size: 2.45rem;
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.num-value {
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.num-reveal {
+  display: none;
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.is-quiz .num-reveal {
+  display: inline-flex;
+}
+
+.is-quiz .num-tile:not(.is-shown) .num-ans {
+  visibility: hidden;
+}
+
+.is-quiz .num-tile:not(.is-shown) .num-ans::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--stone);
+  background: repeating-linear-gradient(45deg, var(--paper) 0 7px, var(--white) 7px 14px);
+  visibility: visible;
+}
+
+.is-quiz .num-tile.is-shown .num-ans {
+  animation: num-in 0.4s var(--ease);
+}
+
+@keyframes num-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.nums-caveat {
+  max-width: var(--max-width);
+  margin: 1.5rem auto 0;
+  padding-left: 0.8rem;
+  border-left: 5px solid var(--salmon);
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+
+/* ---------- H3 decision picker (dark band) ---------- */
+.decide-band {
+  padding: 4.5rem 0 3.5rem;
+}
+
+.decide-band .body-header {
+  margin-top: 0;
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: start;
+  gap: 2.5rem;
+}
+
+.pick-head {
+  margin-bottom: 0.6rem;
+  color: var(--banana);
+  font-family: var(--font-heavy);
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pick-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.8rem;
+  border: 2px solid rgba(241, 243, 243, 0.32);
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+.pick-opt:hover {
+  border-color: var(--paper);
+  background: rgba(241, 243, 243, 0.06);
+}
+
+.pick-opt.is-active {
+  border-color: var(--banana);
+  background: var(--banana);
+  color: var(--ink-dark);
+  font-weight: 700;
+}
+
+.pick-n {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.pick-col--answer {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+}
+
+.pick-panel {
+  padding: 1.3rem 1.4rem 1.4rem;
+  border: 3px solid var(--paper);
+  background: var(--ink-dark);
+  background-image: var(--grid-paper-dark);
+}
+
+.pick-problem {
+  margin-bottom: 0.9rem;
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
+.pick-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick-step {
+  padding: 0.4rem 0.75rem;
+  border: 2.5px solid var(--ink-dark);
+  background: var(--banana);
+  box-shadow: 4px 4px 0 var(--orange);
+  color: var(--ink-dark);
+  font-family: var(--font-heavy);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+  animation: chip-in 0.45s var(--ease) both;
+  animation-delay: calc(var(--d) * 90ms);
+}
+
+.pick-chain.is-single .pick-step {
+  padding: 0.45rem 1rem;
+  font-size: 1.6rem;
+  font-weight: 900;
+}
+
+.pick-step.is-not {
+  border: 2px dashed var(--salmon);
+  background: transparent;
+  box-shadow: none;
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.pick-sep {
+  color: var(--banana);
+  font-family: var(--font-heavy);
+  font-size: 1.3rem;
+  font-weight: 900;
+  animation: chip-in 0.45s var(--ease) both;
+  animation-delay: calc(var(--d) * 90ms);
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.pick-how {
+  margin-top: 0.9rem;
+  font-size: 0.85rem;
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.pick-more {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1.5px dashed rgba(241, 243, 243, 0.3);
+}
+
+.pick-sub {
+  margin-bottom: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.pick-more ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick-more ul a {
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+
+.pick-q {
+  padding: 0 0.35em;
+  background: var(--paper);
+  color: var(--ink-dark);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.pick-link {
+  display: inline-block;
+  margin-top: 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* ---------- H4 glossary ---------- */
+.glo-frame {
+  padding: 1.2rem 1.4rem 1.4rem;
+}
+
+.glo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.glo-search {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 420px;
+}
+
+.glo-search .text-input {
+  padding: 7px 10px;
+}
+
+.glo-count {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+
+.glo-letters {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 1rem -0.25rem 1.25rem;
+  padding: 0.5rem 0.25rem;
+  border-bottom: 2px solid var(--ink);
+  background: var(--white);
+}
+
+.glo-l {
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font-heavy);
+  font-size: 0.85rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.glo-l.is-off {
+  border-color: var(--stone);
+  color: var(--stone);
+}
+
+.glo-groups {
+  columns: 2;
+  column-gap: 2.5rem;
+}
+
+.glo-group {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  margin-bottom: 1.4rem;
+  break-inside: avoid;
+  scroll-margin-top: 4.5rem;
+}
+
+.glo-letter {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 2.5px solid var(--ink);
+  background: var(--banana);
+  font-size: 1.25rem;
+}
+
+.glo-letter:focus {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+
+.glo-group dl {
+  margin: 0;
+}
+
+.glo-item {
+  padding: 0.3rem 0 0.45rem;
+  border-bottom: 1px dashed var(--stone);
+}
+
+.glo-item:first-child {
+  padding-top: 0;
+}
+
+.glo-item dt {
+  font-family: var(--font-heavy);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.glo-item dd {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+.glo-empty {
+  padding: 1.5rem 0;
+  text-align: center;
+  opacity: 0.75;
+}
+
+/* ---------- H5 reading ---------- */
+#reading-list h3 {
+  margin: 1.3rem 0 0.45rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+#reading-list h3:first-child {
+  margin-top: 0.4rem;
+}
+
+.reading-note {
+  margin-top: 1.5rem;
+  padding-left: 0.8rem;
+  border-left: 5px solid var(--orange);
+  font-size: 0.92rem;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 950px) {
+  .fx-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pick {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .pick-col--answer {
+    order: -1;
+    top: 0;
+    z-index: 3;
+  }
+
+  .pick-panel {
+    padding: 0.9rem 1rem 1rem;
+  }
+
+  .pick-problem,
+  .pick-how {
+    display: none;
+  }
+
+  .pick-more {
+    margin-top: 0.9rem;
+    padding-top: 0.7rem;
+  }
+
+  .pick-more ul {
+    display: none;
+  }
+
+  .pick-more .pick-sub {
+    display: none;
+  }
+
+  .pick-link {
+    margin-top: 0;
+  }
+
+  .glo-frame {
+    padding: 0.9rem 0.8rem 1rem;
+  }
+
+  .glo-groups {
+    columns: 1;
+  }
+
+  .glo-l.is-off {
+    display: none;
+  }
+
+  .nums {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+}

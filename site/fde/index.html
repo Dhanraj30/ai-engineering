@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Forward Deployed Engineer · AIE</title>
+    <meta name="description" content="A visual article on the Forward Deployed Engineer: what the role is, the engagement lifecycle, discovery and scoping, decomposing a vague problem, and designing GenAI systems for real customers." />
+    <meta property="og:title" content="The Forward Deployed Engineer" />
+    <meta property="og:description" content="Embed with a customer, find the problem worth solving, ship it. The engagement lifecycle, decomposition and three worked GenAI system designs." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">The Forward Deployed Engineer</h1>
+        <p class="hero-sub">Embed with a customer, find the problem worth solving, ship an AI system that works in their world, then feed what you learned back to the product.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          A <strong>Forward Deployed Engineer</strong> (FDE) is a senior-minded software engineer who embeds with a
+          customer, finds the problem worth solving, and ships an AI system that works in <em>their</em> environment. Then
+          they feed what they learned back to the product.
+        </p>
+        <p class="body-text">
+          Palantir coined the role, as the "Forward Deployed Software Engineer", over a decade ago. Today OpenAI, Anthropic,
+          xAI, Scale and many startups hire FDEs. An FDE sits with an enterprise or government customer and owns the
+          deployment end-to-end: <span class="marker">discovery, technical scoping, system design, building, rollout</span>,
+          and reporting what they learn back to the product and research teams. Think of a hands-on CTO of a small,
+          high-stakes project, writing production code in the customer's codebase.
+        </p>
+        <div class="callout callout--oneline">
+          An AI engineer <em>adapts</em> models; an ML engineer <em>builds</em> models; an FDE <em>delivers</em> adapted
+          models into a specific customer's world and owns the outcome.
+        </div>
+
+        <!-- ============ WHY ============ -->
+        <h2 class="body-header"><span class="marker">Why the role exists</span></h2>
+        <p class="body-text">
+          AI capability is ahead of AI implementation. Foundation models can do remarkable things, but every enterprise has
+          its own messy data, legacy systems, security rules, workflows and politics. Generic products rarely work out of
+          the box. Someone has to bridge the gap, and that someone is the FDE. AI labs and AI-first startups (OpenAI,
+          Anthropic, xAI, Scale, Sierra and many others) hire FDEs for the same reason Palantir did.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-frame" id="gap-viz"></div>
+        <div class="viz-controls" id="gap-controls"></div>
+        <figcaption class="figure-caption">Capability on the left, value on the right, and the gap every enterprise brings with it. Try both: a <b>generic product</b> on its own, then the same model <b>with an FDE</b> who builds across the gap and reports back.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <!-- ============ ROLES ============ -->
+        <h2 class="body-header"><span class="marker">How it compares to neighbouring roles</span></h2>
+        <p class="body-text">
+          Several jobs sit near the customer. What makes the FDE different is the combination: they write production code,
+          often in the customer's own codebase; they are customer-facing <em>constantly</em>; and they own the deployment's
+          business result rather than a feature, an architecture or a recommendation.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-frame" id="roles-viz"></div>
+        <div id="roles-table"></div>
+        <figcaption class="figure-caption">Click a role on the map or in the table. The map places each role by two columns of the table; positions are qualitative, not measured. Only one role combines production code with constant customer contact.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          OpenAI separately distinguishes a more consultative <strong>AI Deployment Engineer</strong> and an
+          <strong>FD Software Engineer</strong> who builds the reusable tooling behind deployments. The day-to-day work differs in emphasis, but the
+          methods in the rest of this article (discovery, decomposition and system design) apply to both.
+        </p>
+
+        <!-- ============ SKILLS ============ -->
+        <h2 class="body-header"><span class="marker">The four skill areas</span></h2>
+        <p class="body-text">
+          The job is a blend. You need to be good enough at each of these that the customer never waits on you, and honest
+          enough to say "no" or "not yet" when the answer is no.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="skills" id="skills"></div>
+      </figure>
+
+      <div class="prose">
+        <!-- ============ LIFECYCLE ============ -->
+        <h2 class="body-header"><span class="marker">The engagement lifecycle</span></h2>
+        <p class="body-text">
+          Every engagement walks the same seven stages, from a vague business problem to a system the customer's own team
+          can run. Each stage has one goal and leaves behind concrete outputs. Scroll to follow one engagement and watch the
+          paper trail build up.
+        </p>
+      </div>
+
+      <section class="scrolly" id="life-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="life-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Discover</h3>
+            <p><strong>Goal:</strong> understand the business problem, the users, the data and the constraints.</p>
+            <p><strong>Outputs:</strong> a problem statement, a stakeholder map and a success metric. The discovery checklist below is the tool for this stage.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Scope</h3>
+            <p><strong>Goal:</strong> pick a valuable, feasible first slice.</p>
+            <p><strong>Output:</strong> a scoping doc covering what is in and out of scope, data access, risks and the timeline. Ship thin slices: a narrow workflow fully automated beats a broad one that half works.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Prototype</h3>
+            <p><strong>Goal:</strong> prove feasibility on <em>real</em> data, quickly.</p>
+            <p><strong>Outputs:</strong> a working prototype and an initial eval set. Get to real data on day one: demos on toy data hide the actual problems.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Evaluate</h3>
+            <p><strong>Goal:</strong> measure quality against the agreed bar.</p>
+            <p><strong>Outputs:</strong> an eval report, an error analysis and a go/no-go decision. Build the eval set <em>with</em> the customer: it turns arguments about "quality" into numbers both sides accept.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Pilot</h3>
+            <p><strong>Goal:</strong> real users, limited scope, humans in the loop.</p>
+            <p><strong>Outputs:</strong> usage metrics, feedback and fixes. Keep a human in the loop first and automate as trust, and the metrics, grow.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Production</h3>
+            <p><strong>Goal:</strong> harden it: security, monitoring, SLAs, scale.</p>
+            <p><strong>Outputs:</strong> the deployed system, runbooks and dashboards.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Hand-off &amp; expand</h3>
+            <p><strong>Goal:</strong> the customer's team can own it, and you find the next use case.</p>
+            <p><strong>Outputs:</strong> docs, training, product feedback to the core team and an expansion plan. Write things down, because you will rotate to the next customer. Then the loop starts again.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ DISCOVERY ============ -->
+        <h2 class="body-header"><span class="marker">Discovery: ask before you build</span></h2>
+        <p class="body-text">
+          Discovery is where most engagements are won or lost. The questions fall into six groups. Business questions tell
+          you what success is worth; user questions tell you where the time goes and what people would never hand to a
+          machine; data, systems and constraints tell you what is actually possible; and risk tells you what a wrong answer
+          costs.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-frame disc" id="disc"></div>
+        <figcaption class="figure-caption">The discovery question checklist from the notes. Pick a group on the wheel and tick the questions you would ask in your first meeting; each wedge fills as you cover it.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Everything discovery turns up goes into one page. A <strong>technical scoping doc</strong> is short on purpose:
+          if it doesn't fit on a page, the first slice is too big.
+        </p>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <div class="viz-controls" id="scope-controls"></div>
+        <div class="scope-doc" id="scope-doc"></div>
+        <figcaption class="figure-caption">The one-page template. Switch to the filled version to see it completed for the logistics example worked through in the decomposition section below.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <!-- ============ METRICS + HABITS ============ -->
+        <h2 class="body-header"><span class="marker">What FDEs are judged on</span></h2>
+        <p class="body-text">
+          An FDE's scoreboard is the customer's outcome, plus what the product learned from it:
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="scoreboard" id="scoreboard"></div>
+      </figure>
+
+      <div class="prose">
+        <h3 class="body-header" style="font-size: 1.05rem">Habits of great FDEs</h3>
+        <ol class="habits">
+          <li><b>Get to real data on day one.</b> Demos on toy data hide the actual problems.</li>
+          <li><b>Build the eval set with the customer.</b> It turns arguments about "quality" into numbers both sides accept.</li>
+          <li><b>Ship thin slices.</b> A narrow workflow fully automated beats a broad one that half works.</li>
+          <li><b>Human in the loop first.</b> Automate as trust (and metrics) grow.</li>
+          <li><b>Write things down.</b> Decisions, assumptions, runbooks: you will rotate to the next customer.</li>
+          <li><b>Be honest about limitations.</b> Under-promise, over-deliver; never demo something that only works on the happy path without saying so.</li>
+          <li><b>Close the loop.</b> Turn repeated custom work into product features or reusable tooling.</li>
+        </ol>
+
+        <div class="callout callout--analogy">
+          <span class="callout-label">In practice · who thrives in the role</span>
+          People who enjoy FDE work tend to enjoy the whole loop, from a messy problem to a shipped system. They learn
+          fastest close to real users, and they like turning repeated customer pain into product.
+        </div>
+
+        <!-- ============ DECOMPOSITION ============ -->
+        <h2 class="body-header"><span class="marker">Decomposition: from a vague ask to a first slice</span></h2>
+        <p class="body-text">
+          Customers rarely arrive with a well-posed problem. A typical ask sounds like "A hospital wants to use AI to reduce
+          staff burnout. Help them." There is no single right answer. What matters is <em>how you move toward one</em>,
+          and the moves follow six steps:
+        </p>
+        <ol class="list">
+          <li><strong>Clarify the goal.</strong> Restate it. Who are the users? What outcome matters and how is it measured today? What's the timeline and budget?</li>
+          <li><strong>Map stakeholders and constraints.</strong> Who benefits, who decides, who could block it? Data access, regulation, systems, risk tolerance.</li>
+          <li><strong>Break the problem down</strong> into the workflow (steps people do), the data (what exists, its quality), the decisions (where judgment happens), the integrations, and the people and adoption side.</li>
+          <li><strong>Prioritise.</strong> Estimate value × feasibility for each sub-problem. Pick a thin first slice with high value, available data and low risk.</li>
+          <li><strong>Propose a solution for that slice:</strong> data flow, where AI helps (and where it shouldn't), human-in-the-loop points, success metric and acceptance bar.</li>
+          <li><strong>De-risk and iterate.</strong> The biggest risks and how you'd test them early; how you'd measure; what phases 2 and 3 look like.</li>
+        </ol>
+      </div>
+
+      <!-- ============ DECOMPOSITION WORKED EXAMPLE (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">Worked example: drowning in emails</h2>
+          <p class="body-text">
+            "A national logistics company says its customer service team is drowning in emails. Help." Follow the six steps
+            from a one-line complaint to a first slice you could ship, measure and grow.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="dec-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="dec-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">0</span>The vague prompt</h3>
+              <p>"Our customer service team is drowning in emails." The temptation is to answer with a technology. Resist it: you don't yet know what the emails are about, how many there are, or what "fixed" would look like.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Clarify the goal</h3>
+              <p>Ask: roughly how many emails a day? What are they about? What is the current response time, and the target? How big is the team?</p>
+              <p>Then state your assumptions out loud: <strong>20k emails a day</strong>, a <strong>48-hour backlog</strong>, and a goal of <strong>replying within 4 hours</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Stakeholders and constraints</h3>
+              <p>Emails contain addresses and phone numbers, so this is <strong>PII</strong>. Order data lives in an internal system with an API. Agents already work in a ticketing tool. And legal requires <strong>human sign-off for compensation offers</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Break it down</h3>
+              <p>Six sub-problems: (a) understand what the emails are about; (b) find the order context; (c) draft replies; (d) take actions such as rescheduling or refunds; (e) measure and improve; (f) get the agents to adopt it.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Prioritise: look at the data</h3>
+              <p>Sample 500 emails. Suppose <strong>40% are "where is my parcel?"</strong>: high volume, simple, the data is available through the tracking API, and the risk is low.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Prioritise: value × feasibility</h3>
+              <p>Place each candidate slice by value and feasibility. "Where is my parcel?" sits alone in the top-right corner. Compensation stays human because legal requires sign-off, and "everything at once" is the classic mistake. Start with the corner.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>Solve the first slice</h3>
+              <p>A classifier tags the intent and extracts the tracking number → a tool call to the tracking API → the model drafts a reply from a template plus the tracking status → an agent approves with one click in the ticketing tool they already use.</p>
+              <p><strong>Success metric:</strong> median handling time for that intent. <strong>Target:</strong> 70% of drafts sent with no edits.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>De-risk and iterate</h3>
+              <p>Build an eval set of <strong>300 labelled emails</strong>; measure classification accuracy and draft acceptance; review PII handling with security.</p>
+              <p>Phase 2: auto-send high-confidence tracking replies. Phase 3: rescheduling with a tool plus approval. Compensation stays human.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout callout--warn">
+            <span class="callout-label">Common mistakes</span>
+            Jumping to a technology ("we'll use an agent with RAG") before understanding the problem; not asking questions;
+            trying to solve everything at once; ignoring messy data and adoption; no success metric; and not adapting when
+            new information arrives.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ SYSTEM DESIGN FRAMEWORK ============ -->
+        <h2 class="body-header"><span class="marker">Designing the system: eleven questions</span></h2>
+        <p class="body-text">
+          Once the first slice is clear, it needs a design: usually a RAG, agent or serving architecture, with trade-offs,
+          cost and guardrails. It is tempting to start drawing boxes straight away. Walking the same eleven questions in
+          order keeps the design honest: requirements before architecture, and evaluation, monitoring and risk before you
+          call it done. Note step 1: requirements include <strong>what a wrong answer costs</strong>.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="fw" id="fw"></div>
+        <div class="viz-controls" id="fw-controls"></div>
+        <figcaption class="figure-caption">Tick a step to cover it and watch the whiteboard fill in. A complete design touches all eleven; one that stops at the architecture diagram leaves most of the board empty.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <!-- ============ WORKED DESIGNS ============ -->
+        <h2 class="body-header"><span class="marker">Three worked designs</span></h2>
+        <p class="body-text">
+          Three designs come up again and again: an <strong>enterprise knowledge assistant</strong> over millions of
+          documents, a <strong>customer-support agent</strong> that can act and knows when to hand over to a human, and a
+          <strong>document extraction pipeline</strong>, the classic FDE project. Switch between them and watch a request
+          travel through each.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="des-tabs"></div>
+        <div class="viz-frame" id="des-viz"></div>
+        <div class="viz-controls" id="des-actions"></div>
+        <div class="des-notes" id="des-notes"></div>
+        <figcaption class="figure-caption">Reference designs from the notes. Requests in design B and the document stream in design C are illustrative; every limit and number in the side notes comes from the worked designs in the notes.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Design A shows why a back-of-envelope sum belongs in every design. Five million documents at about ten chunks
+          each is roughly fifty million chunks. Stored as raw 1,024-dimensional float32 vectors, that is about
+          <span class="marker">200 GB</span>: big enough that you plan to shard or compress (product quantisation or
+          lower-precision vectors) from the start.
+        </p>
+        <div class="tex-block">\underbrace{5\text{M}}_{\text{docs}} \times \underbrace{10}_{\text{chunks}} \times \underbrace{1{,}024}_{\text{dims}} \times \underbrace{4\ \text{B}}_{\text{float32}} \approx 200\ \text{GB}</div>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <div class="viz-frame" id="vec-viz"></div>
+        <div class="viz-controls" id="vec-controls"></div>
+        <figcaption class="figure-caption">Raw vector storage = documents × chunks per document × dimensions × bytes per number (decimal GB, before any index overhead). Drop to lower precision and watch the bill shrink.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">The rule that runs through all three</span>
+          Enforce permissions and action limits <strong>in code, not in prompts</strong>. Design A filters by ACL inside
+          retrieval; design B's <code>issue_refund</code> checks the limit itself and carries an idempotency key; design C
+          validates totals, dates and vendors in code before anything is posted.
+        </div>
+
+        <!-- ============ CHECK YOURSELF ============ -->
+        <h2 class="body-header"><span class="marker">Check yourself</span></h2>
+        <p class="body-text">
+          Six questions on the ideas in this article. Pick an answer to see why it is right or wrong.
+        </p>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <div class="quiz" id="quiz"></div>
+      </figure>
+
+      <div class="prose">
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>The article in seven lines</span></div>
+          <ol>
+            <li>FDE = embed, discover, scope, build, ship, hand off, feed back to product.</li>
+            <li>Lifecycle: discover → scope → prototype → evaluate → pilot → production → hand-off/expand.</li>
+            <li>Decomposition: clarify → stakeholders/constraints → break down → prioritise → solve one slice → de-risk/iterate.</li>
+            <li>System design: requirements (incl. cost of a wrong answer) → metrics → architecture → data → model → context → guardrails/HITL → eval → serving/cost → monitoring → risks.</li>
+            <li>Enforce permissions and action limits in code, not in prompts.</li>
+            <li>Habits: real data on day one, eval set built with the customer, thin slices, human in the loop first, write it down, close the loop.</li>
+            <li>Write it on one page: problem and metric with a baseline, in/out of scope, data, architecture, eval plan, risks, timeline.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>Sources &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Companion repository: github.com/chiphuyen/aie-book.</li>
+          <li>Palantir's published guidance on decomposition (open-ended problem solving); see Palantir's careers pages.</li>
+          <li>Aced (formerly Exponent), "How to Answer Decomposition Interview Questions", a source for the six-step decomposition method.</li>
+          <li>IGotAnOffer, "OpenAI Forward Deployed Engineer Interview", a source for how the role is described across companies.</li>
+          <li>Anthropic, "Building effective agents", December 2024.</li>
+          <li>Chip Huyen, <em>Designing Machine Learning Systems</em>, O'Reilly, 2022.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

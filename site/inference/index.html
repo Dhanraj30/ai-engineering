@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inference Optimization · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of LLM inference optimization: prefill and decode, the KV cache, speculative decoding, continuous batching, caching and parallelism." />
+    <meta property="og:title" content="Inference Optimization" />
+    <meta property="og:description" content="Prefill vs decode, the KV cache, speculative decoding and continuous batching: how to make models faster and cheaper to serve." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Inference Optimization</h1>
+        <p class="hero-sub">One burst of parallel work, then a slow drip of tokens. Why serving a model is a memory problem, and the tricks that make it faster and cheaper.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          A trained model is only useful once it is <strong>served</strong>: thousands of people sending prompts and waiting
+          for tokens to stream back. Inference optimization is the craft of making that faster and cheaper. You can
+          optimise the <strong>model itself</strong> (quantisation, distillation, speculative decoding, attention and
+          KV-cache tricks) or the <strong>serving system</strong> around it (batching, caching, parallelism).
+        </p>
+        <p class="body-text">
+          LLM serving (batching, the KV cache, latency versus throughput) is the infrastructure topic AI engineers meet
+          most often in practice. It all starts from one observation: generating text happens in two very different
+          phases, and they hit two different limits of the hardware.
+        </p>
+
+        <!-- ============ PREFILL / DECODE ============ -->
+        <h2 class="body-header"><span class="marker">Two phases: prefill and decode</span></h2>
+        <p class="body-text">
+          Every request runs in two phases. In <span class="chip chip--hidden">prefill</span> the model processes
+          <em>all</em> input tokens in parallel, builds the KV cache, then emits the first token. That is lots of matrix
+          maths, so prefill is <strong>compute-bound</strong>. Long prompts mean a long prefill and a high
+          <strong>time to first token (TTFT)</strong>.
+        </p>
+        <p class="body-text">
+          In <span class="chip chip--out">decode</span> the model generates output <em>one token at a time</em>. Each step
+          must read all the model weights (and the KV cache) from memory to produce a single token, so decode is
+          <strong>memory-bandwidth-bound</strong>. Its speed per token is the <strong>time per output token (TPOT)</strong>,
+          also called inter-token latency. Drag the sliders to see which phase each knob stretches.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame" id="timeline-viz"></div>
+          <div class="viz-controls" id="timeline-controls"></div>
+          <figcaption class="figure-caption">One request, end to end. A longer prompt stretches <b>prefill</b> and so TTFT; more output tokens stretch <b>decode</b>; a busier server adds <b>queueing</b>. The zoom strip shows the gap between tokens: TPOT. Timings are illustrative.</figcaption>
+        </figure>
+        <div class="tex-block">\text{Total latency} = \text{TTFT} + \text{TPOT} \times (n_{\text{output}} - 1)</div>
+
+        <!-- ============ COMPUTE vs MEMORY ============ -->
+        <h2 class="body-header"><span class="marker">Compute-bound or memory-bound?</span></h2>
+        <p class="body-text">
+          A GPU can be slow for two reasons: its cores can't do the maths fast enough, or its memory can't feed them
+          bytes fast enough. Which one bites depends on <strong>arithmetic intensity</strong>, the amount of maths done per
+          byte moved:
+        </p>
+        <div class="tex-block">\text{arithmetic intensity} = \frac{\text{FLOPs}}{\text{bytes moved}}</div>
+        <p class="body-text">
+          Prefill has high intensity: every weight that is read is used for many tokens at once, so the GPU cores are the
+          bottleneck. Decode at small batch sizes has low intensity: the whole model is read to do the maths for one token,
+          so moving weights from memory is the bottleneck. The "roofline" below shows both.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame" id="roofline-viz"></div>
+          <div class="viz-controls" id="roofline-controls"></div>
+          <figcaption class="figure-caption">Left of the ridge, performance is capped by memory bandwidth (the sloped roof); right of it, by peak compute (the flat roof). Grow the <b>batch</b> or shrink the <b>precision</b> and watch decode climb the slope. Illustrative accelerator (2 TB/s, 300 TFLOP/s) and a 7B model; counts weight traffic only.</figcaption>
+        </figure>
+        <p class="body-text">
+          This picture explains most of the chapter. Nearly every serving optimisation does one of two things: it makes
+          decode do <strong>more useful work per byte read</strong> (batching, speculative decoding) or it makes decode
+          <strong>read fewer bytes</strong> (quantisation, KV-cache compression).
+        </p>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · the pantry walk</span>
+          Decode is a cook who must walk the entire pantry to make each single bite. The walk, not the cooking, sets the
+          pace. Batching cooks many plates per walk; quantisation makes the pantry smaller so the walk is shorter.
+        </div>
+
+        <h3 class="body-header" style="font-size: 1.05rem">A back-of-envelope speed limit</h3>
+        <p class="body-text">
+          Because batch-1 decode reads every weight once per token, its speed has a hard ceiling you can compute in your head:
+        </p>
+        <div class="tex-block">\text{decode tokens/s} \;\le\; \frac{\text{memory bandwidth}}{\text{model size in bytes}}</div>
+        <p class="body-text">
+          A 7B model in FP16 is about 14 GB. On a GPU with about 2 TB/s of bandwidth, that is at most about
+          <span class="marker">140 tokens per second</span> per sequence, however fast the cores are. Quantise it to INT4
+          (about 3.5 GB) and the ceiling rises about 4×.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="ceiling-viz"></div>
+          <div class="viz-controls" id="ceiling-controls"></div>
+          <figcaption class="figure-caption">The batch-1 decode ceiling for every precision at once. Start from the notes' example (<b>7B, FP16, 2 TB/s</b>), then change one knob at a time. The comb shows one second of output at the ceiling.</figcaption>
+        </figure>
+
+        <!-- ============ METRICS ============ -->
+        <h2 class="body-header"><span class="marker">Measuring speed</span></h2>
+        <p class="body-text">
+          "Is it fast?" means different things to different people. A chat user feels TTFT; a reader of a streaming answer
+          feels TPOT; whoever pays the bill cares about throughput. These are the metrics serving teams track.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Metric</th><th>Meaning</th><th>Who cares</th></tr></thead>
+            <tbody>
+              <tr><td>TTFT (time to first token)</td><td>Queueing + prefill time</td><td>Chat UX; dominated by prompt length and load</td></tr>
+              <tr><td>TPOT / ITL (time per output token / inter-token latency)</td><td>Decode speed per token</td><td>Streaming smoothness</td></tr>
+              <tr><td>Total latency</td><td>TTFT + TPOT × (output tokens − 1)</td><td>End-to-end SLAs, agents with many calls</td></tr>
+              <tr><td>Throughput</td><td>Output tokens/s (or requests/s) across all users</td><td>Cost efficiency</td></tr>
+              <tr><td>Goodput</td><td>Requests/s that meet the latency SLO</td><td>The real capacity of the service</td></tr>
+              <tr><td>Utilisation: MFU / MBU</td><td>Model FLOPs utilisation / model bandwidth utilisation: achieved vs peak hardware</td><td>Is the hardware being used well?</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          The core trade-off: <strong>bigger batches raise throughput</strong> (lower cost per token) <strong>but each user
+          waits longer</strong> (higher TTFT and TPOT). Throughput alone can look great while most users miss their latency
+          target, which is why <strong>goodput</strong>, the requests per second that actually meet the SLO, is the number
+          that describes real capacity.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame viz-frame--scroll" id="metrics-viz"></div>
+          <div class="viz-controls" id="metrics-controls"></div>
+          <figcaption class="figure-caption">A simulated server. Raise the <b>batch size</b>: throughput keeps climbing, but the latency histogram slides right and goodput peaks, then falls. Move the <b>SLO</b> to see how capacity depends on the promise you make. Simulated, illustrative numbers.</figcaption>
+        </figure>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Always report latency as percentiles (p50, p95, p99), not averages. The mean hides the tail, and the tail is
+          where users give up. In the figure above, the mean sits well left of p99.
+        </div>
+
+        <!-- ============ HARDWARE ============ -->
+        <h2 class="body-header"><span class="marker">The hardware, briefly</span></h2>
+        <p class="body-text">
+          GPUs dominate inference: thousands of cores for parallel matrix multiplication. TPUs and various
+          inference-specialised chips are the alternatives. Whatever the chip, five numbers matter:
+        </p>
+        <ul class="list">
+          <li><strong>Compute</strong>: FLOP/s at a given precision.</li>
+          <li><strong>Memory size</strong>: do the model and its KV cache fit?</li>
+          <li><strong>Memory bandwidth</strong>: sets decode speed, as you just saw.</li>
+          <li><strong>Interconnect bandwidth</strong>: matters once a model spans several GPUs.</li>
+          <li><strong>Power</strong>.</li>
+        </ul>
+        <p class="body-text">
+          Memory is a hierarchy: large but slower <strong>HBM</strong> (the GPU's main memory, tens of GB), then small,
+          very fast on-chip <strong>SRAM</strong> (a few tens of MB), then registers. Kernels like
+          <strong>FlashAttention</strong> win by keeping work in SRAM and minimising HBM reads and writes: they compute
+          attention in tiles that fit in SRAM instead of writing the full attention matrix out to HBM.
+        </p>
+
+        <!-- ============ MODEL-LEVEL ============ -->
+        <h2 class="body-header"><span class="marker">Making the model cheaper</span></h2>
+        <p class="body-text">The first family of optimisations changes the model itself.</p>
+        <ul class="list">
+          <li><strong>Quantisation</strong>: fewer bits per weight (and optionally activations or the KV cache). The biggest, easiest win for memory and decode speed: it shrinks the bytes in the ceiling formula directly.</li>
+          <li><strong>Distillation</strong>: train a smaller student model to imitate a larger teacher on your task.</li>
+          <li><strong>Pruning</strong>: remove weights, neurons or layers that matter little. Structured pruning is needed for real speedups on most hardware.</li>
+        </ul>
+        <p class="body-text">
+          The second family attacks the one-token-at-a-time bottleneck. <strong>Inference with reference</strong> (prompt
+          lookup) copies spans straight from the input, for example when editing code or quoting documents, instead of
+          generating them token by token. <strong>Parallel decoding</strong> predicts several future tokens at once and
+          verifies them. And the best known, <strong>speculative decoding</strong>, gets a small model to guess and a big
+          model to check.
+        </p>
+      </div>
+
+      <!-- ============ SPECULATIVE DECODING (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">Speculative decoding: guess fast, check once</h2>
+          <p class="body-text">
+            Decode wastes the GPU: a full pass over the big model's weights to produce one token. But checking tokens is
+            cheap, because verification looks like prefill: many positions in one parallel pass. Speculative decoding uses
+            that asymmetry. Follow one round.
+          </p>
+        </div>
+        <section class="scrolly" id="spec-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="spec-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Two models, one job</h3>
+              <p>The big <strong>target</strong> model is the one whose output you want. A small, fast <strong>draft</strong> model (or extra prediction heads) is cheap enough to run several times for the cost of one target step. The context so far is a line of code: highly predictable text.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>The draft proposes k tokens</h3>
+              <p>The draft model runs autoregressively for <strong>k = 4</strong> steps and proposes <code>return a * b</code>. For each token it records its own probability <span class="tex">q</span>. These steps are cheap because the draft model is small.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>The target verifies in one pass</h3>
+              <p>All four draft tokens go through the target model <strong>together</strong>, in a single forward pass, just like a short prefill. Out come the target's own probabilities <span class="tex">p</span> for every position, plus one more for the position after the last draft token.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Accept with probability min(1, p/q)</h3>
+              <p>Walk left to right. <code>return</code>: the target likes it more than the draft did, so <span class="tex">p/q \ge 1</span> and it is kept. <code>a</code>: kept with probability 0.86, and the coin says yes. <code>*</code>: the target thinks it unlikely, so it survives with probability only 0.09. The coin says no: the <strong>first rejection</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>Resample, discard the rest</h3>
+              <p>At the rejected position a replacement is sampled from the leftover distribution <span class="tex">\max(0,\, p - q)</span>, renormalised. Here that is almost surely <code>+</code>. Everything after it (<code>b</code>) is discarded. Net result: <strong>three tokens for one target pass</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>All accepted? A bonus token</h3>
+              <p>Next round, the draft proposes <code> b</code>, a newline and <code>def sub</code>, and the target agrees with all four. Its single pass already computed the distribution for the following position, so one <strong>bonus token</strong> comes free: <strong>five tokens for one target pass</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">7</span>Faster, and exactly the same output</h3>
+              <p>This accept/resample rule makes the output distribution <strong>exactly the target model's</strong>. With greedy decoding it reduces to "keep tokens until the first mismatch". So you get speed with no quality loss, and the most speed when the draft agrees often: code and predictable text. Medusa/EAGLE-style variants add extra prediction heads instead of a separate draft model.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <p class="body-text">
+            How many tokens does one target pass buy? It depends on how often the draft is right. Each round always yields
+            at least one token (the resampled one or the bonus), plus every draft token accepted before the first rejection.
+            If each draft token is accepted with probability <span class="tex">\alpha</span>, the expected number of tokens
+            per target pass (Leviathan et al.) is
+          </p>
+          <div class="tex-block">\mathbb{E}[\text{tokens per pass}] = \frac{1 - \alpha^{k+1}}{1 - \alpha}</div>
+        </div>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame viz-frame--scroll" id="specsim-viz"></div>
+          <div class="viz-controls" id="specsim-controls"></div>
+          <figcaption class="figure-caption">Simulated rounds of speculative decoding. Each row is one target pass: <b>accepted</b> draft tokens, the <b>resampled</b> token at the first rejection, <b>discarded</b> drafts after it, and the <b>bonus</b> token when all k are accepted. A low acceptance rate makes a long draft pointless.</figcaption>
+        </figure>
+        <div class="prose">
+          <div class="callout callout--analogy">
+            <span class="callout-label">Analogy · the junior and the editor</span>
+            A junior writer drafts the next few words; a senior editor reads them all at once and crosses out everything
+            from the first word they disagree with, writing their own word there. The text is exactly what the editor would
+            have written, but the editor only had to read, not write, most of it.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ KV CACHE ============ -->
+        <h2 class="body-header"><span class="marker">The KV cache</span></h2>
+        <p class="body-text">
+          During decode, every new token attends to all previous tokens. Recomputing their keys and values at every step
+          would be absurdly wasteful, so the <strong>KV cache</strong> stores them. The price is memory: the cache grows
+          with sequence length <em>and</em> batch size, and it is often the real memory limit on how many users a GPU can serve.
+        </p>
+        <div class="tex-block">\text{KV cache} = 2_{\,(K,V)} \times n_{\text{layers}} \times n_{\text{kv\_heads}} \times d_{\text{head}} \times \text{seq\_len} \times \text{batch} \times \text{bytes}</div>
+        <p class="body-text">
+          Take a 7B model <strong>without</strong> grouped-query attention, such as Llama 2 7B: 32 layers, 32 KV heads,
+          head dimension 128, FP16 (2 bytes). Per token that is <span class="tex">2 \times 32 \times 32 \times 128 \times 2\,\text{B} \approx 0.5\,\text{MB}</span>.
+          One 4,096-token sequence needs about <strong>2 GB</strong>, and a batch of 16 needs about <strong>32 GB</strong>:
+          more than the model's own weights. An 8B model <strong>with</strong> GQA, such as Llama 3 8B, keeps only 8 KV heads:
+          about <strong>128 KB per token</strong>, 4× smaller.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame viz-frame--scroll" id="kv-viz"></div>
+          <div class="viz-controls" id="kv-controls"></div>
+          <figcaption class="figure-caption">Pick a preset, then switch between <b>MHA</b>, <b>GQA</b> and <b>MQA</b>, or drag the sequence length and batch. The bar is one GPU's memory: weights, KV cache, and what is left. GPU sizes are illustrative.</figcaption>
+        </figure>
+        <p class="body-text">Ways to shrink or manage the cache:</p>
+        <ul class="list">
+          <li><strong>Multi-query attention (MQA)</strong>: all query heads share one K/V head. <strong>Grouped-query attention (GQA)</strong>: groups of query heads share K/V heads, the common modern compromise. Either cuts the cache by the grouping factor.</li>
+          <li><strong>Sliding-window / local attention</strong>: attend only to recent tokens in some layers.</li>
+          <li><strong>KV-cache quantisation</strong>: store K and V in 8-bit or lower.</li>
+          <li><strong>PagedAttention</strong> (vLLM): manage the cache in fixed-size blocks, like an operating system's virtual-memory pages.</li>
+          <li><strong>Kernels</strong>: FlashAttention's IO-aware tiling, plus operator fusion and compilers (e.g. <code>torch.compile</code>, TensorRT) that remove overhead.</li>
+        </ul>
+
+        <!-- ============ PAGED ATTENTION ============ -->
+        <h2 class="body-header"><span class="marker">PagedAttention: memory in pages</span></h2>
+        <p class="body-text">
+          A naive server reserves one <em>contiguous</em> slab of KV memory per request, sized for the longest output it might
+          produce. Most requests stop early, so most of the slab sits empty, and the gaps left between slabs are often too
+          small for the next request. <strong>PagedAttention</strong> borrows the operating system's trick: split the cache
+          into fixed-size blocks, hand them out on demand from anywhere in memory, and keep a block table per sequence. The
+          vLLM paper reports <span class="marker">under 4% waste</span>, only in each sequence's last block, so many more
+          sequences fit. Shared prefixes can even point to the same blocks.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame viz-frame--scroll" id="paged-viz"></div>
+          <div class="viz-controls" id="paged-controls"></div>
+          <figcaption class="figure-caption">The same stream of requests served from the same memory, two ways. Each cell is a block of 16 tokens; colours are requests; <b>hatched</b> cells are reserved but empty. Hover a cell to follow a request. Illustrative simulation.</figcaption>
+        </figure>
+
+        <!-- ============ BATCHING ============ -->
+        <h2 class="body-header"><span class="marker">Batching</span></h2>
+        <p class="body-text">
+          The second family of optimisations works at the service level. The biggest lever is <strong>batching</strong>:
+          process many requests together so every expensive read of the weights serves many sequences at once. How you form
+          the batch matters a lot, because LLM requests finish at very different times.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Type</th><th>How</th><th>Problem it solves / causes</th></tr></thead>
+            <tbody>
+              <tr><td>Static</td><td>Wait for N requests, run them together until all finish</td><td>Early finishers waste slots; first requests wait</td></tr>
+              <tr><td>Dynamic</td><td>Fire a batch when it's full or a time window expires (e.g., 10 ms)</td><td>Bounds the waiting time</td></tr>
+              <tr><td>Continuous (in-flight)</td><td>Batch is updated at every decode step: finished sequences leave, new ones join</td><td>Standard for LLM serving; high utilisation and good latency</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="batching-viz"></div>
+        <div class="viz-controls" id="batching-controls"></div>
+        <figcaption class="figure-caption">The same twelve requests (same arrival times, same output lengths) through a 4-slot GPU under each policy. <b>Hatched</b> slots are held by a batch but doing nothing; dashed lines are time spent waiting in the queue. Hand-built, illustrative trace.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3 class="body-header" style="font-size: 1.05rem">Prefill–decode disaggregation</h3>
+        <p class="body-text">
+          Continuous batching mixes new requests' prefills with everyone else's decode steps on the same GPU. Prefill and
+          decode have different bottlenecks, and a long prefill stalls the ongoing decodes. <strong>Disaggregation</strong>
+          runs prefill and decode on separate GPU pools and hands the KV cache from one to the other. It improves goodput at scale.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame" id="disagg-viz"></div>
+          <div class="viz-controls" id="disagg-controls"></div>
+          <figcaption class="figure-caption">Three users are streaming when a request with a long prompt arrives. On one shared pool their tokens freeze while the prefill runs; with separate pools they keep flowing. Illustrative timings.</figcaption>
+        </figure>
+
+        <!-- ============ PREFIX CACHING ============ -->
+        <h2 class="body-header"><span class="marker">Prompt (prefix) caching</span></h2>
+        <p class="body-text">
+          Many requests start with the same tokens: a long system prompt, a shared document, the history of a multi-turn
+          chat. <strong>Prefix caching</strong> reuses the KV cache already computed for a repeated prefix, which cuts TTFT
+          and cost; many API providers offer discounted cached input tokens. The catch is in the word <em>prefix</em>: the
+          cache only matches from the very first token up to the first difference.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame viz-frame--scroll" id="prefix-viz"></div>
+          <div class="viz-controls" id="prefix-controls"></div>
+          <figcaption class="figure-caption">Three requests to the same assistant. Flip the prompt layout: with the user's question first, nothing after it can be reused. Token counts are illustrative.</figcaption>
+        </figure>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Design prompts so the <strong>static part comes first and the variable part last</strong>: instructions, tools and
+          shared documents at the top; the user's message and anything with a timestamp or ID at the very end.
+        </div>
+
+        <!-- ============ PARALLELISM ============ -->
+        <h2 class="body-header"><span class="marker">Spreading a model over GPUs</span></h2>
+        <p class="body-text">
+          When one GPU is not enough, either for throughput or because the model simply doesn't fit, you split the work.
+          There are five ways to cut it, and each one splits something different.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-controls" id="parallel-controls"></div>
+          <div class="viz-frame" id="parallel-viz"></div>
+          <figcaption class="figure-caption">Four GPUs, five strategies. Colour shows which part of the model or input each GPU holds.</figcaption>
+        </figure>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Type</th><th>What is split</th><th>When</th></tr></thead>
+            <tbody>
+              <tr><td>Replica / data parallelism</td><td>Whole model copied; requests spread across copies</td><td>Scale throughput</td></tr>
+              <tr><td>Tensor parallelism</td><td>Individual weight matrices split across GPUs</td><td>Model doesn't fit on one GPU; lowers latency; needs fast interconnect</td></tr>
+              <tr><td>Pipeline parallelism</td><td>Consecutive layers on different GPUs</td><td>Very large models; adds pipeline bubbles</td></tr>
+              <tr><td>Context / sequence parallelism</td><td>Long sequences split across GPUs</td><td>Very long contexts</td></tr>
+              <tr><td>Expert parallelism</td><td>MoE experts placed on different GPUs</td><td>MoE models</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============ ENGINES ============ -->
+        <h2 class="body-header"><span class="marker">Serving engines</span></h2>
+        <p class="body-text">
+          You rarely build any of this yourself. Serving engines package these techniques; what matters is knowing
+          <em>why</em> each one is fast.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Engine</th><th>Why it's fast / what it's for</th></tr></thead>
+            <tbody>
+              <tr><td>vLLM</td><td>PagedAttention, continuous batching</td></tr>
+              <tr><td>SGLang</td><td>Prefix caching via a radix tree, structured generation</td></tr>
+              <tr><td>TensorRT-LLM</td><td>Optimised kernels</td></tr>
+              <tr><td>Hugging Face TGI</td><td>Text Generation Inference server</td></tr>
+              <tr><td>llama.cpp / Ollama</td><td>Local and CPU / Apple-silicon inference, GGUF quantisation</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============ COST ============ -->
+        <h2 class="body-header"><span class="marker">Cutting the bill</span></h2>
+        <p class="body-text">
+          When an LLM bill grows, work down this list in order. The first item decides where the rest are worth applying.
+        </p>
+        <ol class="cost-list">
+          <li><b>Measure first</b>Cost per request, per feature, per customer. Find the expensive 20%.</li>
+          <li><b>Route</b>Send easy requests to small, cheap models; reserve big models for hard ones.</li>
+          <li><b>Cache</b>Exact-match and semantic caches for repeated questions; prompt caching for shared prefixes.</li>
+          <li><b>Trim tokens</b>Shorter system prompts, fewer few-shot examples, tighter top-k in RAG, summarised history, output length limits.</li>
+          <li><b>Batch / async APIs</b>For non-interactive jobs, often heavily discounted.</li>
+          <li><b>Distil or finetune</b>A small model for high-volume narrow tasks; self-host if volume justifies it.</li>
+          <li><b>Quantise</b>Self-hosted models, served with efficient engines.</li>
+        </ol>
+        <div class="callout callout--tip">
+          <span class="callout-label">Check yourself</span>
+          A support bot answers the same few hundred questions all day with a 3,000-token system prompt placed
+          <em>after</em> the user's message. Which two items on the list would you try first, and what would you change in
+          the prompt? <details class="reveal-answer"><summary>Show a hint</summary>Caching: an exact or semantic cache for
+          the repeated questions, and prompt caching for the system prompt, which only works once that static prompt moves
+          to the front, before the variable user message.</details>
+        </div>
+
+        <!-- ============ DESIGN WALKTHROUGH ============ -->
+        <h2 class="body-header"><span class="marker">Putting it together: one GPU, many users</span></h2>
+        <p class="body-text">
+          Here is everything above applied to one concrete design problem: build an inference batching system for a single
+          GPU that accepts at most 100 inputs per batch, while users wait synchronously for their answers.
+        </p>
+      </div>
+
+      <section class="scrolly scrolly--reverse" id="design-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="design-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Clarify the workload</h3>
+            <p>Before drawing boxes, pin down the numbers that decide the design: the <strong>request rate</strong>, the <strong>latency SLO</strong> (at p95), typical <strong>input and output lengths</strong>, and whether there is a <strong>single model</strong>.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>A queue and a scheduler</h3>
+            <p>Requests go into a queue. A scheduler forms a batch when <em>either</em> it has 100 requests <em>or</em> a wait window (say 5–20 ms) expires, whichever comes first. That is dynamic batching: the window bounds how long the first request waits.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>One pass, results back to each caller</h3>
+            <p>Run one forward pass over the batch, then return each result to its waiting caller. Each caller holds a <strong>future</strong> (a promise) that the scheduler resolves when its slice of the output is ready.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>For generation: continuous batching</h3>
+            <p>LLM outputs end at different times, so fixed batches waste slots. Use <strong>continuous batching</strong>: admit new sequences and evict finished ones at every decode step.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Efficiency details</h3>
+            <p>Group requests by similar length to reduce padding. Manage KV-cache memory in <strong>paged blocks</strong> and admit only as many sequences as memory allows. Use <strong>prefix caching</strong> for shared prompts.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Back-pressure and failure</h3>
+            <p>Keep the queue <strong>bounded</strong>. When it is full, reject with <code>429</code> or shed load instead of letting latency explode for everyone. Add timeouts, per-tenant fairness and priority lanes.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Measure the dial</h3>
+            <p>Track TTFT, TPOT, queue time, the batch-size distribution, GPU utilisation and goodput against the SLO. The <strong>wait window is the dial</strong> that trades latency for throughput: longer windows fill bigger batches but make everyone wait.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Answer each, then check</span></div>
+          <ol>
+            <li><b>Which phase drives TTFT, and which drives TPOT?</b> Prefill is compute-bound and drives TTFT; decode is memory-bandwidth-bound and drives TPOT.</li>
+            <li><b>What caps batch-1 decode speed?</b> Roughly memory bandwidth ÷ model bytes: 7B in FP16 on ~2 TB/s gives at most ~140 tokens/s.</li>
+            <li><b>How do you compute total latency, and how should you report it?</b> <span class="tex">\text{TTFT} + \text{TPOT} \times (n-1)</span>; optimise goodput and report p95/p99, not averages.</li>
+            <li><b>What sets the size of the KV cache?</b> <span class="tex">2 \times \text{layers} \times \text{kv\_heads} \times \text{head\_dim} \times \text{seq\_len} \times \text{batch} \times \text{bytes}</span>; GQA/MQA, paging and quantisation shrink or manage it.</li>
+            <li><b>How does speculative decoding stay exact?</b> The draft proposes k tokens, the target verifies them in one pass; accept with probability min(1, p/q), resample from max(0, p − q) on rejection. Faster, and exactly the target's distribution.</li>
+            <li><b>FlashAttention vs PagedAttention?</b> FlashAttention is IO-aware tiled attention (keeps work in SRAM); PagedAttention is paged KV-cache memory.</li>
+            <li><b>Which serving-level tricks raise utilisation and goodput?</b> Continuous batching, prefix caching (static first, variable last) and prefill–decode disaggregation.</li>
+            <li><b>What does each kind of parallelism split?</b> Data/replica: whole model copies. Tensor: weight matrices. Pipeline: layers. Context: the sequence. Expert: MoE experts.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 9.</li>
+          <li>Dao et al., "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness", 2022.</li>
+          <li>Kwon et al., "Efficient Memory Management for Large Language Model Serving with PagedAttention" (vLLM), 2023.</li>
+          <li>Leviathan et al., "Fast Inference from Transformers via Speculative Decoding", 2023.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

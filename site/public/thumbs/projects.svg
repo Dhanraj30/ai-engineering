@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.st{stroke:#232f3e;stroke-width:3;transform-box:fill-box;transform-origin:bottom;animation:rise 4s ease-out infinite}
+     @keyframes rise{0%{transform:scaleY(0)}25%,90%{transform:scaleY(1)}100%{transform:scaleY(0)}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<rect class="st" style="animation-delay:0s" x="70" y="400" width="50" height="40" fill="#38ef7d"/><rect class="st" style="animation-delay:0.18s" x="125" y="373" width="50" height="67" fill="#38ef7d"/><rect class="st" style="animation-delay:0.36s" x="180" y="346" width="50" height="94" fill="#ffdf50"/><rect class="st" style="animation-delay:0.54s" x="235" y="319" width="50" height="121" fill="#ffdf50"/><rect class="st" style="animation-delay:0.72s" x="290" y="292" width="50" height="148" fill="#ffdf50"/><rect class="st" style="animation-delay:0.8999999999999999s" x="345" y="265" width="50" height="175" fill="#ffdf50"/><rect class="st" style="animation-delay:1.08s" x="400" y="238" width="50" height="202" fill="#ffdf50"/><rect class="st" style="animation-delay:1.26s" x="455" y="211" width="50" height="229" fill="#f46ebb"/><rect class="st" style="animation-delay:1.44s" x="510" y="184" width="50" height="256" fill="#f46ebb"/><rect class="st" style="animation-delay:1.6199999999999999s" x="565" y="157" width="50" height="283" fill="#f46ebb"/><rect class="st" style="animation-delay:1.7999999999999998s" x="620" y="130" width="50" height="310" fill="#f46ebb"/><rect class="st" style="animation-delay:1.98s" x="675" y="103" width="50" height="337" fill="#fc6a49"/><path d="M700 105 V40 L745 55 L700 70" fill="#fc6a49" class="t"/>
+     <text class="lab" x="660" y="140" text-anchor="end">BEGINNER → CAPSTONE</text>
+</svg>

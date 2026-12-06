@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How Large Language Models Work · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of how large language models work: tokenization, attention, scaling, post-training and sampling." />
+    <meta property="og:title" content="How Large Language Models Work" />
+    <meta property="og:description" content="Tokens, attention, scale, post-training and sampling: a visual tour of what happens between your prompt and the model's next word." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">How Large Language Models Work</h1>
+        <p class="hero-sub">Tokens, attention, scale, post-training and a roll of the dice. A visual tour of what happens between your prompt and the model's next word.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          A language model does exactly one thing: given the tokens so far, it predicts the <strong>next token</strong>. That
+          is the whole job. But do it across trillions of tokens of text, and getting good at the prediction forces the
+          model to learn grammar, facts, reasoning patterns and style along the way.
+        </p>
+        <p class="body-text">
+          The trick that made this scale is <span class="marker">self-supervision</span>. The training label for every
+          position is simply the token that comes next in text that already exists, so no human has to label anything.
+          Unlimited free labels meant data and model size could grow enormously, and language models became
+          <em>large</em> language models, then multimodal <em>foundation models</em> that thousands of applications build on.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="selfsup"></div>
+          <figcaption class="figure-caption">Self-supervision: slide a window over ordinary text and every position becomes a free training example. <b>Context</b> in peach, the <b>label</b> to predict in yellow.</figcaption>
+        </figure>
+        <p class="body-text">
+          A model's behaviour comes down to four things, and this explainer walks through each: its
+          <strong>training data</strong> (seen through its tokenizer), its <strong>architecture and size</strong>, its
+          <strong>post-training</strong>, and the <strong>sampling</strong> method that turns probabilities into text.
+        </p>
+
+        <!-- ============ TOKENIZATION ============ -->
+        <h2 class="body-header"><span class="marker">Tokens, not words</span></h2>
+        <p class="body-text">
+          Models never see words. They see <strong>tokens</strong>: chunks of characters, often sub-words, each mapped to
+          an integer ID. "unbelievable" might become <span class="chip chip--in">un</span>
+          <span class="chip chip--hidden">believ</span> <span class="chip chip--out">able</span>. The most common
+          algorithm, <strong>Byte-Pair Encoding (BPE)</strong>, starts from single characters and repeatedly merges the most
+          frequent adjacent pair in its training text. Frequent words end up as a single token; rare words are spelled out
+          from smaller pieces.
+        </p>
+        <p class="body-text">
+          The tokenizer below is a real BPE, trained in your browser on a small English corpus. Step through how it
+          builds a word out of merges.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="bpe-steps"></div>
+          <div class="viz-controls" id="bpe-steps-controls"></div>
+          <figcaption class="figure-caption">Encoding a word replays the learned merges in the order they were learned: lowest rank first.</figcaption>
+        </figure>
+        <p class="body-text">
+          Now type anything. Watch what happens to rare words, long numbers and non-English text: they shatter into many
+          more tokens.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div id="tokenizer"></div>
+        </figure>
+        <p class="body-text">
+          This matters in production because <strong>pricing, context-window limits, latency and rate limits are all
+          counted in tokens</strong>. A rough rule for English is 1 token ≈ ¾ of a word ≈ 4 characters. Most web-scale
+          training data is English, so lower-resource languages are split more finely: the same sentence costs more tokens,
+          more money and more latency. Tokenization also explains classic odd failures, like miscounting the letters in a
+          word (the model never saw the letters) or slipping on arithmetic with long numbers.
+        </p>
+
+        <!-- ============ TRANSFORMER ============ -->
+        <h2 class="body-header"><span class="marker">Inside the transformer</span></h2>
+        <p class="body-text">
+          Before 2017, language models were mostly RNNs: they read text one token at a time and squeezed everything they
+          had read into a single hidden state. That was slow (no parallelism) and forgetful over long ranges. The
+          <strong>transformer</strong> (Vaswani et al., <em>Attention Is All You Need</em>) changed both: every token can
+          look directly at every other token through <em>attention</em>, and all input tokens are processed in parallel.
+          Scroll to follow one prediction through a decoder-only transformer, the design behind GPT, Claude, Llama and Gemini.
+        </p>
+      </div>
+
+      <section class="scrolly" id="transformer-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="transformer-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Text becomes tokens</h3>
+            <p>The prompt <code>The cat sat on the</code> is split by the tokenizer into five tokens, each just an integer ID in a vocabulary of roughly 100k–200k entries.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Tokens become vectors</h3>
+            <p>Each ID looks up a learned <strong>embedding</strong>: a long list of numbers (thousands of dimensions in real models) that the rest of the network can do maths on. Similar tokens get similar vectors.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Where am I in the sentence?</h3>
+            <p>Attention on its own ignores word order, so position must be added. Modern LLMs use <strong>RoPE</strong> (rotary positional embeddings): each vector is <em>rotated</em> by an angle that depends on its position, so relative distance falls out of the maths. RoPE also helps when extending context length.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Attention: tokens look at each other</h3>
+            <p>To predict what follows <code>the</code>, the last token builds a <strong>query</strong> ("what am I looking for?") and compares it to every token's <strong>key</strong> ("what do I contain?"). The scores become weights, and it takes a weighted mix of their <strong>values</strong>. Here it leans on <code>sat</code> and <code>on</code>: something you sit <em>on</em>.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>No peeking: the causal mask</h3>
+            <p>In a decoder-only model each token may only attend to <em>earlier</em> tokens. <code>sat</code> can see <code>The</code> and <code>cat</code>, but never <code>on</code>. That mask is what lets the model train on next-token prediction at every position at once without cheating.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Feed-forward: think per token</h3>
+            <p>After attention mixes information <em>between</em> tokens, a feed-forward network (an MLP, often a SwiGLU variant) processes <em>each token separately</em>. Modern blocks are pre-norm: <code>x + Attention(Norm(x))</code>, then <code>x + MLP(Norm(x))</code>, usually with RMSNorm.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Stack it dozens of times</h3>
+            <p>One attention + MLP pair is a <strong>transformer block</strong>. A model stacks dozens of them; a 7B model typically has 32. Early blocks pick up local patterns and syntax; later blocks build more abstract features.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">8</span>A probability for every token</h3>
+            <p>The last token's final vector is projected onto the whole vocabulary as <strong>logits</strong>, and a <strong>softmax</strong> turns those into probabilities. <code>mat</code> is likely; <code>floor</code> and <code>sofa</code> are plausible; <code>pineapple</code> is technically possible.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">9</span>Append, and go again</h3>
+            <p>A sampling rule picks one token, here <code>mat</code>. It is appended to the input and the whole process runs again for the next token. That loop is what <strong>autoregressive</strong> means, and it is why output is generated one token at a time.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ ATTENTION ============ -->
+        <h2 class="body-header"><span class="marker">Attention, up close</span></h2>
+        <p class="body-text">
+          For each token the model learns three projections: a <span class="chip chip--in">query</span>
+          ("what am I looking for?"), a <span class="chip chip--hidden">key</span> ("what do I contain?") and a
+          <span class="chip chip--out">value</span> ("what do I pass on if chosen?"). Each query is compared with every key
+          by a dot product, the scores are turned into weights by softmax, and the output is the weighted average of the values:
+        </p>
+        <div class="tex-block">\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right) V</div>
+        <p class="body-text">
+          <strong>Multi-head attention</strong> runs several of these in parallel with different learned projections, so
+          different heads can specialise: one tracks the previous word, another links pronouns to the nouns they refer to,
+          another follows syntax. Their outputs are concatenated. Hover over a word to see where it looks, and switch heads.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-controls" id="attn-controls"></div>
+          <div class="viz-frame" id="attn-viz"></div>
+          <figcaption class="figure-caption">Illustrative attention patterns for four kinds of head (hand-built to mirror patterns found in real models). Line thickness and cell darkness show attention weight. Turn the causal mask off to see a bidirectional, BERT-style encoder.</figcaption>
+        </figure>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · the library</span>
+          You're in a library (the context). Your <strong>query</strong> is your question; each book's <strong>key</strong> is
+          the title on its spine; its <strong>value</strong> is the content. Attention means reading a little from every book,
+          weighted by how well its title matches your question.
+        </div>
+        <p class="body-text">
+          Why divide by <span class="tex">\sqrt{d_k}</span>? Dot products of random vectors grow with their dimension. Large
+          scores push softmax towards a one-hot spike where gradients almost vanish, and training stalls. Dividing by
+          <span class="tex">\sqrt{d_k}</span> keeps the variance stable. Drag the dimension up and compare.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="scale-viz"></div>
+          <div class="viz-controls" id="scale-controls"></div>
+          <figcaption class="figure-caption">One query against eight random keys. Without scaling, softmax collapses onto a single key as <b>d<sub>k</sub></b> grows; with scaling it stays informative.</figcaption>
+        </figure>
+        <p class="body-text">
+          Three variations worth knowing. <strong>Mixture of Experts (MoE)</strong> replaces the single feed-forward network
+          with many "experts" and a router that activates only a few per token. <strong>Multi-query and grouped-query
+          attention</strong> (MQA, GQA) share keys and values across heads to shrink the KV cache that dominates inference
+          memory. And <strong>state-space models</strong> such as Mamba, plus hybrids, offer linear-time alternatives to
+          attention for very long sequences.
+        </p>
+
+        <!-- ============ SCALE ============ -->
+        <h2 class="body-header"><span class="marker">Size and scaling laws</span></h2>
+        <p class="body-text">
+          Three numbers describe a model's scale: its <strong>parameters</strong> <span class="tex">N</span> (the weights,
+          its capacity to learn), its <strong>training tokens</strong> <span class="tex">D</span> (how much data it saw), and
+          the <strong>compute</strong> spent training it, roughly
+        </p>
+        <div class="tex-block">C \approx 6 \times N \times D \ \text{FLOPs}</div>
+        <p class="body-text">
+          <strong>Scaling laws</strong> say loss falls predictably as you grow all three together. The
+          <strong>Chinchilla</strong> result (Hoffmann et al., 2022) found that for a fixed compute budget, the
+          compute-optimal model uses about <span class="marker">20 training tokens per parameter</span>. In practice, labs now
+          train smaller models on far more tokens than that, because a smaller model is cheaper to serve forever after.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame" id="scaling-viz"></div>
+          <div class="viz-controls" id="scaling-controls"></div>
+          <figcaption class="figure-caption">Each dashed curve is a fixed compute budget. The orange line is Chinchilla's 20 tokens per parameter. Points above it are "over-trained": more data than compute-optimal, in exchange for a model that is cheaper at inference. GPU-days assume H100-class BF16 throughput at 40% utilisation.</figcaption>
+        </figure>
+        <p class="body-text">
+          For MoE models, "total parameters" overstates the per-token cost: look at <strong>active parameters</strong>. All
+          experts must still fit in memory, but each token only pays for the few the router picks.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="moe-viz"></div>
+          <figcaption class="figure-caption">A router sends each token to 2 of 8 experts. Total parameters: 8 experts' worth. Compute per token: 2.</figcaption>
+        </figure>
+        <p class="body-text">
+          The bottlenecks people now debate are running out of high-quality public text, the electricity and GPU supply
+          needed for the next order of magnitude, and the growing share of AI-generated text on the web.
+        </p>
+      </div>
+
+      <!-- ============ POST-TRAINING (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">From text completer to assistant</h2>
+          <p class="body-text">
+            A freshly pre-trained model only continues text. Ask it a question and it may answer with more questions. The
+            stages of <strong>post-training</strong> align it with how people actually want to use it. Follow one model
+            through them.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="training-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="training-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Pre-training: read the internet</h3>
+              <p>Next-token prediction over trillions of tokens produces a model that knows a lot but behaves like autocomplete. Asked a question, it continues the <em>document</em>, often by listing more questions.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Supervised finetuning (SFT)</h3>
+              <p>Train on high-quality <code>(prompt, ideal response)</code> pairs written or curated by people: "demonstration data". The model learns the <em>format</em> of being an assistant: answer the question, then stop.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Preference finetuning</h3>
+              <p>Show people two responses and ask which is better. <strong>RLHF</strong> trains a reward model on those comparisons, then optimises the LLM with reinforcement learning (e.g. PPO) to maximise reward, with a penalty for drifting too far from the SFT model. <strong>DPO</strong> skips the reward model and RL loop and optimises directly on the preference pairs: simpler, and popular.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>RL with verifiable rewards</h3>
+              <p>For maths and code, the reward can simply be "did the answer check out?" or "did the tests pass?". <strong>GRPO</strong> samples a <em>group</em> of answers to one prompt and scores each relative to the group's average, with no separate critic model. This is a major ingredient of modern reasoning models.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout callout--analogy">
+            <span class="callout-label">Analogy</span>
+            Pre-training is reading the whole internet. SFT is an apprenticeship that shows good examples. Preference tuning is a
+            mentor saying "this answer is better than that one". RL with verifiable rewards is practice problems with an answer key.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ SAMPLING ============ -->
+        <h2 class="body-header"><span class="marker">Sampling: choosing each token</span></h2>
+        <p class="body-text">
+          At every step the model outputs a probability distribution over its whole vocabulary. A <strong>sampling</strong>
+          strategy decides which token is actually emitted. Same model, same prompt, different sampling: different text.
+        </p>
+        <ul class="list">
+          <li><strong>Greedy</strong> always takes the most likely token. Deterministic, but it can get repetitive.</li>
+          <li><strong>Temperature</strong> <span class="tex">T</span> divides the logits before softmax. <span class="tex">T&lt;1</span> sharpens the distribution (predictable); <span class="tex">T&gt;1</span> flattens it (creative, random).</li>
+          <li><strong>Top-k</strong> samples only from the <span class="tex">k</span> most likely tokens, cutting off the long tail of nonsense.</li>
+          <li><strong>Top-p</strong> (nucleus) samples from the smallest set of tokens whose probabilities sum to <span class="tex">p</span>. The candidate set shrinks when the model is confident and grows when it isn't.</li>
+        </ul>
+        <div class="tex-block">p_i = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}</div>
+      </div>
+
+      <section class="figure figure--wide reveal" id="sampling">
+        <div class="viz-controls" id="sampling-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="sampling-viz"></div>
+        <div class="viz-controls" id="sampling-actions"></div>
+        <figcaption class="figure-caption">Drag the sliders and sample. Greyed bars are excluded by top-k or top-p; the rest are renormalised. Typical settings: <b>T ≈ 0–0.3</b> for extraction, classification and code; <b>0.7–1.0</b> for creative writing.</figcaption>
+      </section>
+
+      <div class="prose">
+        <p class="body-text">
+          Low temperature does not make an answer <em>correct</em>: a confidently wrong answer is still wrong. And even
+          <span class="tex">T=0</span> is not perfectly deterministic in practice, because server-side batching and
+          floating-point effects can nudge near-tied logits. Many APIs also return <strong>logprobs</strong>, the log
+          probability of each token, which are useful for confidence scores, routing uncertain cases to humans, calibration
+          and evaluation.
+        </p>
+
+        <h3 class="body-header" style="font-size: 1.05rem">Spending compute at test time</h3>
+        <p class="body-text">
+          You can buy quality with inference compute. <strong>Best-of-N</strong> generates N answers and keeps the best
+          according to a verifier or scorer. <strong>Self-consistency</strong> samples several reasoning paths and takes the
+          majority answer. <strong>Reasoning ("thinking") models</strong> are trained to produce long internal reasoning before
+          answering, trading latency and tokens for accuracy on hard problems. Here is why voting works: if each sample is
+          right more often than any single wrong answer, the majority gets more reliable as N grows.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="vote-viz"></div>
+          <div class="viz-controls" id="vote-controls"></div>
+          <figcaption class="figure-caption">Simulated self-consistency: each sample is correct with probability <b>p</b>; wrong samples scatter across three different wrong answers; the most common answer wins.</figcaption>
+        </figure>
+
+        <!-- ============ STRUCTURED OUTPUT ============ -->
+        <h2 class="body-header"><span class="marker">Structured outputs</span></h2>
+        <p class="body-text">
+          Production systems need machine-readable output: JSON for an API, SQL for a database. From weakest to strongest
+          guarantee, you can <strong>prompt</strong> for the format with examples; <strong>post-process</strong> (repair a
+          missing bracket, retry on parse failure); use the provider's <strong>function calling / JSON-schema mode</strong>;
+          use <strong>constrained decoding</strong>, which masks out every token that would violate a grammar so invalid output
+          is impossible; or <strong>finetune</strong> on the format for very high volume or unusual formats.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="constrained-viz"></div>
+          <div class="viz-controls" id="constrained-controls"></div>
+          <figcaption class="figure-caption">The same model generating against the schema <code>{"intent": "refund" | "order_status", "priority": integer}</code>. Constrained decoding removes invalid candidates <em>before</em> sampling.</figcaption>
+        </figure>
+        <div class="callout callout--tip">
+          <span class="callout-label">In production</span>
+          Always validate output against a schema (e.g. Pydantic) and keep a retry or fallback path, even with structured-output
+          modes switched on.
+        </div>
+
+        <!-- ============ HALLUCINATION ============ -->
+        <h2 class="body-header"><span class="marker">Why models make things up</span></h2>
+        <p class="body-text">
+          Generation is probabilistic, so the same input can give different outputs, and slightly different inputs can give
+          very different ones. Mitigate <strong>inconsistency</strong> with low temperature, fixed seeds where supported,
+          caching, stronger prompts and structured outputs.
+        </p>
+        <p class="body-text">
+          <strong>Hallucination</strong> is fluent, confident output that isn't grounded in fact or in the provided context.
+          Two explanations are widely discussed. In <strong>snowballing</strong> (self-delusion), the model can't tell text
+          it was given from text it generated, so one wrong token early on becomes "evidence" it builds on. In the
+          <strong>SFT knowledge mismatch</strong>, finetuning teaches the model to imitate human answers containing
+          knowledge the model itself doesn't have, so it learns to sound confident regardless of what it knows.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="snowball-viz"></div>
+          <div class="viz-controls" id="snowball-controls"></div>
+          <figcaption class="figure-caption">Snowballing: one wrong token (<b>1899</b>; the Eiffel Tower was finished in 1889) and every later claim stays consistent with the error instead of with the facts.</figcaption>
+        </figure>
+        <p class="body-text">
+          Mitigations: ground answers with retrieval (RAG) and require citations; allow and encourage "I don't know"; ask for
+          shorter answers (fewer chances to drift); add verification passes where a second model or a tool checks claims;
+          lower the temperature for factual tasks; and measure hallucination rate explicitly on an eval set.
+        </p>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Re-read the night before</span></div>
+          <ol>
+            <li>Tokens, not words: about ¾ of a word per token. Cost and context limits are counted in tokens.</li>
+            <li>Attention = <span class="tex">\text{softmax}(QK^{\top}/\sqrt{d_k})\,V</span>; multi-head; causal mask; RoPE for positions.</li>
+            <li>MoE: many experts, few active per token. GQA/MQA shrink the KV cache.</li>
+            <li>Training compute ≈ <span class="tex">6ND</span>; Chinchilla ≈ 20 tokens per parameter.</li>
+            <li>Pipeline: pre-training → SFT → preference tuning (RLHF or DPO) → RL with verifiable rewards for reasoning.</li>
+            <li>Temperature sharpens or flattens; top-p adapts the candidate set; best-of-N and reasoning models trade compute for quality.</li>
+            <li>Structured outputs: prompt → function calling / JSON schema → constrained decoding. Always validate.</li>
+            <li>Hallucination: snowballing + SFT knowledge mismatch. Mitigate with grounding, abstention and verification.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 2.</li>
+          <li>Vaswani et al., "Attention Is All You Need", 2017.</li>
+          <li>Hoffmann et al., "Training Compute-Optimal Large Language Models" (Chinchilla), 2022.</li>
+          <li>Ouyang et al., "Training language models to follow instructions with human feedback" (InstructGPT / RLHF), 2022.</li>
+          <li>Rafailov et al., "Direct Preference Optimization", 2023.</li>
+          <li>Shao et al., "DeepSeekMath" (introduces GRPO), 2024.</li>
+          <li>Su et al., "RoFormer: Enhanced Transformer with Rotary Position Embedding", 2021.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

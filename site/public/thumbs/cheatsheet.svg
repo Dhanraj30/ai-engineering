@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.hl{transform-box:fill-box;transform-origin:left;animation:hl 5s ease-out infinite}
+   @keyframes hl{0%{transform:scaleX(0)}15%,85%{transform:scaleX(1)}100%{transform:scaleX(0)}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<rect x="110" y="70" width="580" height="360" fill="#fff" class="s"/>
+   <rect class="hl" style="animation-delay:0s" x="140" y="103" width="326" height="26" fill="#ffdf50"/><text class="mono" x="150" y="125" font-size="28">softmax(QKᵀ/√dₖ)·V</text><rect class="hl" style="animation-delay:0.5s" x="140" y="167" width="173" height="26" fill="#7ce8f4"/><text class="mono" x="150" y="189" font-size="28">C ≈ 6·N·D</text><rect class="hl" style="animation-delay:1s" x="140" y="231" width="360" height="26" fill="#f46ebb"/><text class="mono" x="150" y="253" font-size="28">RRF = Σ 1/(k + rank)</text><rect class="hl" style="animation-delay:1.5s" x="140" y="295" width="343" height="26" fill="#fbd8bf"/><text class="mono" x="150" y="317" font-size="28">TTFT + TPOT·(n − 1)</text><rect class="hl" style="animation-delay:2s" x="140" y="359" width="241" height="26" fill="#38ef7d"/><text class="mono" x="150" y="381" font-size="28">0.95¹⁰ ≈ 0.60</text>
+</svg>

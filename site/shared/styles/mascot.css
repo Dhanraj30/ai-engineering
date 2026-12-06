@@ -1,0 +1,76 @@
+/* Dot, the AIE mascot. Each animated part is a group whose local origin is its
+   pivot (see pivot() in mascot.js), so rotations need no transform-origin maths. */
+.dot-eyes {
+  animation: dot-blink 5.2s infinite;
+}
+
+.dot-stalk {
+  animation: dot-bob 3.4s ease-in-out infinite;
+}
+
+.dot-point {
+  animation: dot-tap 2.6s ease-in-out infinite;
+}
+
+@keyframes dot-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@keyframes dot-bob {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+
+@keyframes dot-tap {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  80% { transform: rotate(-4deg); }
+  90% { transform: rotate(1deg); }
+}
+
+/* ---- classroom scene ---- */
+.classroom {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.board-bar .bar-hot {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.board-bar.is-hot .bar-hot {
+  opacity: 1;
+}
+
+.classroom.is-animated .board-swipe {
+  animation: board-swipe 5.2s ease-in-out infinite;
+}
+
+@keyframes board-swipe {
+  0% { stroke-dashoffset: var(--len); }
+  22%, 82% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: calc(var(--len) * -1); }
+}
+
+/* The sampled word is "written" left to right. */
+.board-word.is-writing {
+  animation: board-write 0.7s ease-out;
+}
+
+@keyframes board-write {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot-eyes,
+  .dot-stalk,
+  .dot-point,
+  .classroom .board-swipe,
+  .board-word {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<path id="p" d="M70 400 C 180 400, 180 300, 280 300 S 380 180, 480 200 S 600 100, 730 110" fill="none" class="s" stroke-dasharray="14 10"/>
+     <circle cx="70" cy="400" r="20" fill="#fbd8bf" class="s"/><text x="70" y="407" font-size="18" text-anchor="middle">1</text><circle cx="175" cy="360" r="20" fill="#fbd8bf" class="s"/><text x="175" y="367" font-size="18" text-anchor="middle">2</text><circle cx="280" cy="300" r="20" fill="#f46ebb" class="s"/><text x="280" y="307" font-size="18" text-anchor="middle">3</text><circle cx="380" cy="245" r="20" fill="#f46ebb" class="s"/><text x="380" y="252" font-size="18" text-anchor="middle">4</text><circle cx="480" cy="200" r="20" fill="#7ce8f4" class="s"/><text x="480" y="207" font-size="18" text-anchor="middle">5</text><circle cx="600" cy="150" r="20" fill="#ffdf50" class="s"/><text x="600" y="157" font-size="18" text-anchor="middle">6</text><circle cx="730" cy="110" r="20" fill="#38ef7d" class="s"/><text x="730" y="117" font-size="18" text-anchor="middle">7</text>
+     <g><path d="M-14 -40 V0 M-14 -40 L20 -30 L-14 -20" fill="#fc6a49" class="t"/><animateMotion dur="6s" repeatCount="indefinite" path="M70 400 C 180 400, 180 300, 280 300 S 380 180, 480 200 S 600 100, 730 110"/></g>
+     <text class="lab" x="70" y="90">DISCOVER → SHIP → HAND OFF</text>
+</svg>

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.vite/
+
+# Source notes (the PDF) stay local; the site is the published form.
+*.pdf

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AIE · Visual articles on AI engineering</title>
+    <meta name="description" content="Interactive visual essays on AI engineering, GenAI and forward-deployed engineering: LLMs, evaluation, prompting, RAG, agents, finetuning, inference and production." />
+    <meta property="og:title" content="AIE · AI Engineering" />
+    <meta property="og:description" content="Visual explanations of AI engineering, GenAI and forward-deployed engineering." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=Kalam:wght@400;700&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./home.js"></script>
+  </head>
+  <body data-root="./" class="home">
+    <main>
+      <section id="intro">
+        <div class="intro-grid">
+          <div class="intro-text">
+            <h1 class="home-title"><span class="br">[</span>AIE<span class="br">]</span><span class="home-title-full">AI Engineering</span></h1>
+            <p class="subtitle">Visual, interactive articles on how modern AI systems work and how they are built</p>
+            <p class="intro-copy">
+              <strong>AIE</strong> is a free collection of <span class="marker">visual explanations</span> of the ideas
+              behind large language models and the systems around them: tokens and attention, evaluation, prompting,
+              retrieval, agents, finetuning, serving and production. Every article is built around figures you can
+              drag, scroll and play with.
+            </p>
+            <ul class="stats" aria-label="What's inside">
+              <li><b>13</b><span>articles</span></li>
+              <li><b>40+</b><span>interactive figures</span></li>
+              <li><b>130</b><span>self-check questions</span></li>
+              <li><b>12</b><span>hands-on projects</span></li>
+            </ul>
+          </div>
+          <div class="intro-art" id="intro-art"></div>
+        </div>
+      </section>
+
+      <section class="articles-section" id="explainers">
+        <h2 class="section-segue"><span class="marker marker--coral">Articles</span></h2>
+        <div class="filters" id="filters" role="toolbar" aria-label="Filter articles by topic"></div>
+        <div class="articles-grid" id="articles"></div>
+      </section>
+
+      <section class="articles-section" id="toolkit">
+        <h2 class="section-segue"><span class="marker marker--coral">Practice &amp; reference</span></h2>
+        <div class="toolkit-grid" id="toolkit-grid"></div>
+      </section>
+
+      <section class="articles-section plan" id="plan">
+        <h2 class="section-segue"><span class="marker marker--coral">Suggested reading order</span></h2>
+        <p class="plan-lede">Each article stands on its own, but the ideas build on each other. If you are new to the field, this is the order that makes the fewest forward references.</p>
+        <ol class="plan-grid">
+          <li>
+            <span class="plan-week">Start here</span>
+            <h3>Foundations</h3>
+            <p>What the field is, how language models work, and how their outputs are measured.</p>
+            <div class="plan-links" data-slugs="ai-engineering llms evaluation"></div>
+          </li>
+          <li>
+            <span class="plan-week">Then</span>
+            <h3>Adapting models</h3>
+            <p>Getting a general model to do your task: prompting, retrieval, agents and finetuning.</p>
+            <div class="plan-links" data-slugs="prompting rag agents finetuning"></div>
+          </li>
+          <li>
+            <span class="plan-week">Next</span>
+            <h3>Production</h3>
+            <p>Making it fast, cheap and safe to run, and what the job looks like when you ship it with a customer.</p>
+            <div class="plan-links" data-slugs="inference production fde"></div>
+          </li>
+          <li>
+            <span class="plan-week">Alongside</span>
+            <h3>Practice &amp; reference</h3>
+            <p>Questions to test yourself, projects that use the ideas, and a cheat sheet to keep open.</p>
+            <div class="plan-links" data-slugs="interview projects cheatsheet"></div>
+          </li>
+        </ol>
+        <p class="plan-rule"><strong>How to read these articles:</strong> the figures are the argument. Change the slider, watch what moves, and try to predict the next frame before you scroll. Nothing here needs a GPU or any maths beyond a dot product.</p>
+      </section>
+    </main>
+    <footer class="home-foot" id="home-foot"></footer>
+  </body>
+</html>

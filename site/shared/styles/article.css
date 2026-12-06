@@ -1,0 +1,750 @@
+/* Explainer article layout: hero, prose, scrollytelling, figures, dark sections, footer. */
+body.article {
+  background: var(--bg-article);
+  background-attachment: fixed;
+}
+
+/* ---------- Top brand bar (centred logo, like a masthead) ---------- */
+.masthead {
+  display: flex;
+  justify-content: center;
+  padding: 1.1rem 1rem 0.25rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 4px 8px;
+  text-decoration: none;
+}
+
+.brand:hover {
+  background: none;
+}
+
+.brand:hover .brand-word {
+  color: var(--coral);
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+.brand-word {
+  font-family: var(--font-heavy);
+  font-weight: 900;
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+  text-transform: uppercase;
+  transition: color var(--t-fast);
+}
+
+.brand-word b {
+  color: var(--coral);
+  font-weight: 900;
+}
+
+.brand-full {
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--ink);
+  font-family: var(--font-heavy);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  text-transform: uppercase;
+}
+
+/* Reading progress */
+.progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: var(--z-overlay);
+  height: 4px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--peach), var(--magenta), var(--banana));
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+/* Floating "all explainers" pill */
+.home-pill {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: var(--z-top);
+  padding: 5px 12px;
+  border: 1px solid var(--ink);
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(6px);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8px);
+  transition: opacity var(--t-med), transform var(--t-med);
+}
+
+.home-pill.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* ---------- Hero ---------- */
+.hero {
+  max-width: var(--wide-width);
+  margin: 0 auto;
+  padding: 0.5rem 1rem 2rem;
+  text-align: center;
+}
+
+.hero-viz {
+  width: 100%;
+  max-width: 1000px;
+  height: min(46vh, 420px);
+  margin: 0 auto 0.5rem;
+}
+
+.hero-viz svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.kicker {
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  opacity: 0.75;
+}
+
+.hero-title {
+  max-width: 900px;
+  margin: 0 auto;
+  font-size: clamp(2.3rem, 5.4vw, 4rem);
+  line-height: 1.02;
+  text-transform: uppercase;
+}
+
+.hero-sub {
+  max-width: 640px;
+  margin: 1rem auto 0;
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+
+.byline {
+  margin-top: 1rem;
+  font-size: 0.95rem;
+}
+
+.scroll-cue {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.scroll-cue::after {
+  content: "";
+  width: 2px;
+  height: 28px;
+  background: var(--ink);
+  animation: cue 1.8s var(--ease) infinite;
+  transform-origin: top;
+}
+
+@keyframes cue {
+  0% { transform: scaleY(0); }
+  50% { transform: scaleY(1); transform-origin: top; }
+  51% { transform-origin: bottom; }
+  100% { transform: scaleY(0); transform-origin: bottom; }
+}
+
+/* ---------- Prose container ---------- */
+.prose {
+  padding: 0 1rem;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+
+.lede {
+  font-size: 1.22rem;
+  line-height: 1.6;
+}
+
+.lede::first-letter {
+  float: left;
+  margin: 0.08em 0.1em 0 0;
+  font-family: var(--font-heavy);
+  font-weight: 900;
+  font-size: 3.6em;
+  line-height: 0.8;
+  color: var(--coral);
+}
+
+.list {
+  max-width: var(--max-width);
+  margin: 0 auto 1.3em;
+  padding-left: 1.3em;
+  font-size: var(--size-default);
+  line-height: 1.65;
+}
+
+.list li + li {
+  margin-top: 0.4em;
+}
+
+.list li::marker {
+  color: var(--coral);
+  font-weight: 700;
+}
+
+/* ---------- Figures ---------- */
+.figure {
+  max-width: 1000px;
+  margin: 2rem auto 2.5rem;
+  padding: 0 1rem;
+}
+
+.figure--wide {
+  max-width: var(--wide-width);
+}
+
+.figure--narrow {
+  max-width: var(--max-width);
+}
+
+.viz-frame {
+  position: relative;
+  border: 4px solid var(--stone);
+  background: var(--white);
+  background-image: var(--grid-paper);
+}
+
+.viz-frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.75rem 1.75rem;
+  padding: 0.9rem 0.5rem 0.4rem;
+}
+
+.figure-caption {
+  max-width: var(--max-width);
+  margin: 0.6rem auto 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.figure-caption b {
+  font-weight: 700;
+}
+
+/* Generic SVG text styles for visualisations */
+.viz-text {
+  font-family: var(--font-main);
+  font-size: 13px;
+  fill: var(--ink);
+}
+
+.viz-label {
+  font-family: var(--font-heavy);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: var(--ink);
+}
+
+.viz-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  fill: var(--ink);
+}
+
+.halo {
+  paint-order: stroke fill;
+  stroke: var(--white);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.axis path,
+.axis line {
+  stroke: var(--ink);
+}
+
+.axis text {
+  font-family: var(--font-main);
+  font-size: 11px;
+  fill: var(--ink);
+}
+
+.axis .domain {
+  stroke-width: 2;
+}
+
+.gridline line {
+  stroke: var(--ink);
+  opacity: 0.08;
+}
+
+/* ---------- Scrollytelling ---------- */
+.scrolly {
+  position: relative;
+  display: flex;
+  gap: 2%;
+  max-width: var(--wide-width);
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.scrolly--reverse {
+  flex-direction: row-reverse;
+}
+
+.scrolly-graphic {
+  position: sticky;
+  top: 12vh;
+  flex: 0 0 60%;
+  height: 76vh;
+  max-height: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scrolly-graphic > .viz-frame,
+.scrolly-graphic > .scrolly-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.scrolly-graphic svg {
+  width: 100%;
+  height: 100%;
+}
+
+.scrolly-steps {
+  flex: 1;
+  min-width: 0;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 92vh;
+  padding: 1rem 0.5rem;
+}
+
+.step:first-child {
+  min-height: 70vh;
+}
+
+.step:last-child {
+  min-height: 100vh;
+}
+
+.step-card {
+  padding: 20px 22px;
+  border: 5px solid var(--ink);
+  background: var(--white);
+  font-size: var(--size-default);
+  line-height: 1.6;
+  text-align: left;
+  opacity: 0.45;
+  transition: opacity var(--t-med), transform var(--t-med) var(--ease);
+}
+
+.step.is-active .step-card {
+  opacity: 1;
+}
+
+.step-card h3 {
+  margin-bottom: 0.45rem;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.step-card p + p {
+  margin-top: 0.6em;
+}
+
+.step-card .step-num {
+  display: inline-block;
+  margin-right: 0.4em;
+  padding: 0 0.35em;
+  background: var(--ink);
+  color: var(--white);
+}
+
+/* ---------- Dark section (deep-dive) ---------- */
+.section-dark {
+  margin: 5rem 0;
+  padding: 5rem 0 3rem;
+  color: var(--paper);
+  background: radial-gradient(ellipse at center, var(--ink-dark) 60%, var(--ink) 100%);
+}
+
+.section-dark h1,
+.section-dark h2,
+.section-dark h3,
+.section-dark .body-header,
+.section-dark .viz-text,
+.section-dark .viz-label {
+  color: var(--paper);
+  fill: var(--paper);
+}
+
+.section-dark a {
+  color: var(--paper);
+}
+
+.section-dark a:hover {
+  color: var(--ink-dark);
+  background: var(--paper);
+}
+
+.section-dark .step-card {
+  border-color: var(--white);
+  background: transparent;
+}
+
+.section-dark .viz-frame {
+  border-color: rgba(212, 218, 218, 0.35);
+  background: var(--ink-dark);
+  background-image: var(--grid-paper-dark);
+}
+
+.section-dark .callout {
+  border-color: var(--paper);
+  background: transparent;
+}
+
+.section-dark .btn {
+  border-color: var(--paper);
+  background: transparent;
+  color: var(--paper);
+}
+
+.section-dark .btn:hover,
+.section-dark .btn.is-active {
+  background: var(--paper);
+  color: var(--ink-dark);
+}
+
+/* ---------- Quick recall ---------- */
+.recall {
+  max-width: var(--max-width);
+  margin: 4rem auto 2rem;
+  border: 5px solid var(--ink);
+  background: var(--white);
+}
+
+.recall-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.7rem 1.2rem;
+  background: var(--ink);
+  color: var(--white);
+}
+
+.recall-head h2 {
+  color: var(--white);
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.recall-head span {
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.recall ol {
+  margin: 0;
+  padding: 0.6rem 1.2rem 1rem 2.6rem;
+  counter-reset: none;
+}
+
+.recall li {
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed var(--stone);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.recall li:last-child {
+  border-bottom: none;
+}
+
+.recall li::marker {
+  font-family: var(--font-heavy);
+  font-weight: 900;
+  color: var(--coral);
+}
+
+/* ---------- References ---------- */
+.references {
+  max-width: var(--max-width);
+  margin: 4rem auto 0;
+  padding: 0 1rem 4rem;
+}
+
+.references h2 {
+  margin-bottom: 0.8rem;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.references ol,
+.references ul {
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.references li + li {
+  margin-top: 0.45rem;
+}
+
+/* ---------- More explainers (dark footer) ---------- */
+.more {
+  padding: 3.5rem 1rem 2.5rem;
+  background: var(--ink-dark);
+  color: var(--white);
+}
+
+.more-inner {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.more h2 {
+  margin-bottom: 1.5rem;
+  color: var(--white);
+  font-size: 1.1rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.more-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.75rem;
+}
+
+.more-card {
+  display: block;
+  color: var(--white);
+  text-decoration: none;
+}
+
+.more-card:hover {
+  background: none;
+  color: var(--white);
+}
+
+.more-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border: 2px solid var(--white);
+  background: var(--paper);
+  transition: transform var(--t-med) var(--ease), box-shadow var(--t-med);
+}
+
+.more-card:hover img {
+  transform: translate(-3px, -3px);
+  box-shadow: 6px 6px 0 var(--coral);
+}
+
+.more-card h3 {
+  margin-top: 0.7rem;
+  color: var(--white);
+  font-size: 1rem;
+  text-decoration: underline;
+  text-decoration-color: var(--coral);
+  text-decoration-thickness: 3px;
+  text-transform: uppercase;
+}
+
+.more-card p {
+  margin-top: 0.3rem;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+.site-foot {
+  max-width: 960px;
+  margin: 2.5rem auto 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  opacity: 0.75;
+}
+
+.site-foot a {
+  color: var(--white);
+}
+
+/* ---------- Tooltip ---------- */
+.tooltip {
+  position: fixed;
+  z-index: var(--z-overlay);
+  max-width: 280px;
+  padding: 6px 9px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--t-fast);
+}
+
+.tooltip.is-visible {
+  opacity: 1;
+}
+
+/* ---------- Reveal on scroll ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
+}
+
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 950px) {
+  .scrolly,
+  .scrolly--reverse {
+    display: block;
+    padding: 0 0.5rem;
+  }
+
+  .scrolly-graphic {
+    top: 9vh;
+    height: 50vh;
+    z-index: 0;
+  }
+
+  .scrolly-steps {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .step {
+    min-height: 95vh;
+    justify-content: flex-end;
+    padding: 0 0 25vh;
+  }
+
+  .step-card {
+    padding: 12px 14px;
+    border-width: 3px;
+    background: rgba(255, 255, 255, 0.95);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .section-dark .step-card {
+    background: rgba(22, 30, 45, 0.93);
+  }
+
+  .hero-viz {
+    height: 34vh;
+  }
+
+  .body-header {
+    margin-top: 3.5rem;
+  }
+
+  .home-pill {
+    top: auto;
+    bottom: 12px;
+    padding: 4px 9px;
+    font-size: 0.7rem;
+    transform: translateY(8px);
+  }
+}
+
+/* Wide charts with many labels: keep a readable minimum width on phones and
+   let the frame scroll sideways instead of shrinking the text to nothing. */
+@media (max-width: 700px) {
+  .viz-frame--scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .viz-frame--scroll > svg {
+    min-width: 720px;
+  }
+
+  .viz-frame--scroll::after {
+    content: "← swipe the chart →";
+    position: sticky;
+    left: 0;
+    display: block;
+    padding: 4px 0 2px;
+    font: 600 0.72rem/1 var(--font-heavy);
+    letter-spacing: 0.1em;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--ink);
+    opacity: 0.55;
+  }
+
+  .brand-full {
+    display: none;
+  }
+}

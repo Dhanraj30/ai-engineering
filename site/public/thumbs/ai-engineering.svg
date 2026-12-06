@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.slab{animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-12px)}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<g class="slab" style="animation-delay:0.6s">
+      <path d="M170 360 L400 300 L630 360 L400 420 Z" fill="#fbd8bf" class="s"/>
+      <path d="M170 360 V382 L400 442 L630 382 V360 L400 420 Z" fill="#232f3e"/>
+      <text class="lab" x="400" y="368" text-anchor="middle">INFRASTRUCTURE</text></g><g class="slab" style="animation-delay:0.3s">
+      <path d="M170 260 L400 200 L630 260 L400 320 Z" fill="#f46ebb" class="s"/>
+      <path d="M170 260 V282 L400 342 L630 282 V260 L400 320 Z" fill="#232f3e"/>
+      <text class="lab" x="400" y="268" text-anchor="middle">MODEL</text></g><g class="slab" style="animation-delay:0s">
+      <path d="M170 160 L400 100 L630 160 L400 220 Z" fill="#ffdf50" class="s"/>
+      <path d="M170 160 V182 L400 242 L630 182 V160 L400 220 Z" fill="#232f3e"/>
+      <text class="lab" x="400" y="168" text-anchor="middle">APPLICATION</text></g>
+</svg>

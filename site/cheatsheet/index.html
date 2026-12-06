@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cheat Sheet &amp; Glossary · AIE</title>
+    <meta name="description" content="AI engineering formulas with live calculators, numbers to have at your fingertips, a decision cheat sheet and a searchable A–Z glossary." />
+    <meta property="og:title" content="Cheat Sheet &amp; Glossary" />
+    <meta property="og:description" content="Formulas you can try, numbers to know by heart, a problem-to-solution picker and an A–Z glossary of AI engineering." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker>Part H · Cheat Sheet · Reference</p>
+        <h1 class="hero-title">Cheat Sheet &amp; Glossary</h1>
+        <p class="hero-sub">The formulas, numbers and decisions of AI engineering on one page, with calculators you can poke and an A–Z glossary you can search. Keep it open while you read and build.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          Building with foundation models is full of back-of-envelope questions. How much memory does a 7B model need?
+          Why does this agent fail so often? What will each request cost? You rarely need a spreadsheet for these; you
+          need about fifteen formulas, a dozen or so numbers and the habit of stating your assumptions.
+        </p>
+        <p class="body-text">
+          This page is the revision notes' Part H, made interactive: a reference to keep in a tab while you read the
+          articles and build your own systems. Flip a formula card to get a small calculator, already filled in with the
+          notes' worked example, then change one input and watch what moves.
+        </p>
+        <nav class="toc" aria-label="On this page">
+          <a href="#formulas"><span>H1</span>Formulas</a>
+          <a href="#numbers"><span>H2</span>Numbers</a>
+          <a href="#decisions"><span>H3</span>Decisions</a>
+          <a href="#glossary"><span>H4</span>Glossary</a>
+          <a href="#reading"><span>H5</span>Further reading</a>
+        </nav>
+        <div class="callout callout--warn">
+          <span class="callout-label">Before you quote a number</span>
+          Numbers vary by model and configuration: use them for estimation, and say so whenever you quote them.
+        </div>
+
+        <!-- ============ H1 FORMULAS ============ -->
+        <h2 class="body-header" id="formulas"><span class="marker">H1 · Formulas to know</span></h2>
+        <p class="body-text">
+          Fifteen formulas, grouped by colour. Fourteen of them flip over: press <strong>Calculator</strong> to see the
+          formula worked with real inputs. Cards marked <em>Notes' example</em> start from the numbers in the revision
+          notes; cards marked <em>Illustrative inputs</em> start from example values you should replace with your own.
+        </p>
+      </div>
+      <div class="figure figure--wide">
+        <ul class="fx-legend" aria-label="Formula groups">
+          <li style="--tone: var(--peach)">Model &amp; training</li>
+          <li style="--tone: var(--cyan)">Evaluation &amp; retrieval</li>
+          <li style="--tone: var(--banana)">Latency &amp; cost</li>
+          <li style="--tone: var(--magenta)">Memory</li>
+          <li style="--tone: var(--orange)">Agents &amp; decode</li>
+        </ul>
+        <div id="formula-grid"></div>
+      </div>
+
+      <!-- ============ H2 NUMBERS ============ -->
+      <div class="prose">
+        <h2 class="body-header" id="numbers"><span class="marker">H2 · Numbers to have at your fingertips</span></h2>
+        <p class="body-text">
+          These are the numbers that make a back-of-envelope estimate possible. To check you know them, switch on
+          <strong>Quiz me</strong>, say each number out loud, then reveal it.
+        </p>
+      </div>
+      <div class="figure figure--wide">
+        <div class="viz-controls nums-controls" id="numbers-controls"></div>
+        <ul id="numbers-grid"></ul>
+        <p class="nums-caveat">Numbers vary by model and configuration: use them for estimation, and say so whenever you quote them.</p>
+      </div>
+
+      <!-- ============ H3 DECISIONS (dark band) ============ -->
+      <section class="section-dark decide-band" id="decisions" aria-labelledby="decisions-title">
+        <div class="prose">
+          <h2 class="body-header" id="decisions-title"><span class="marker">H3 · Decision cheat sheet</span></h2>
+          <p class="body-text">
+            Most design decisions come down to "which tool for which problem?". Pick the problem you have and see what
+            to reach for, then open the article that explains it or the questions that check you understand why.
+          </p>
+        </div>
+        <div class="figure figure--wide">
+          <div id="picker"></div>
+          <p class="figure-caption">Use <kbd>↑</kbd> <kbd>↓</kbd> to move through the problems. Each answer is the notes' recommendation, word for word.</p>
+        </div>
+      </section>
+
+      <!-- ============ H4 GLOSSARY ============ -->
+      <div class="prose">
+        <h2 class="body-header" id="glossary"><span class="marker">H4 · Glossary (A–Z)</span></h2>
+        <p class="body-text">
+          Every term and acronym you will meet in the articles, in one line each. Search by term or by meaning: try
+          <em>cache</em> or <em>attention</em>.
+        </p>
+      </div>
+      <div class="figure figure--wide">
+        <div class="viz-frame glo-frame" id="glossary-app"></div>
+      </div>
+
+      <div class="prose">
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Say these out loud</span></div>
+          <ol>
+            <li>Weights memory = params × bytes per param: a 7B model is ~14 GB in FP16/BF16, ~3.5 GB in INT4.</li>
+            <li>Full finetuning with Adam ≈ 16 bytes per parameter plus activations: ~112 GB for 7B.</li>
+            <li>KV cache = 2 × layers × kv_heads × head_dim × seq_len × batch × bytes; GQA shrinks it.</li>
+            <li>Total latency = TTFT + TPOT × (output tokens − 1). Decode is memory-bandwidth-bound.</li>
+            <li>Errors compound in agents: 0.95¹⁰ ≈ 0.60.</li>
+            <li>Numbers vary by model and configuration: say so whenever you quote them.</li>
+          </ol>
+        </section>
+      </div>
+
+      <!-- ============ H5 FURTHER READING ============ -->
+      <section class="references" id="reading">
+        <h2>H5 · Further reading and sources used</h2>
+        <div id="reading-list"></div>
+      </section>
+    </main>
+  </body>
+</html>

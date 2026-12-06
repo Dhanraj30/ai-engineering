@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.seg{animation:fill 5s ease-out infinite}@keyframes fill{0%{opacity:0}12%,85%{opacity:1}100%{opacity:0}}
+     .cur{animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:0}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<rect x="70" y="120" width="660" height="250" fill="none" class="s" stroke-dasharray="14 10"/>
+     <text class="lab" x="80" y="105">CONTEXT WINDOW</text><g class="seg" style="animation-delay:0s"><rect x="80" y="170" width="120" height="150" fill="#fbd8bf" class="s"/><text x="140" y="252" font-size="17" text-anchor="middle" letter-spacing="1">SYSTEM</text></g><g class="seg" style="animation-delay:0.4s"><rect x="200" y="170" width="90" height="150" fill="#f46ebb" class="s"/><text x="245" y="252" font-size="17" text-anchor="middle" letter-spacing="1">TOOLS</text></g><g class="seg" style="animation-delay:0.8s"><rect x="290" y="170" width="170" height="150" fill="#7ce8f4" class="s"/><text x="375" y="252" font-size="17" text-anchor="middle" letter-spacing="1">DOCS</text></g><g class="seg" style="animation-delay:1.2000000000000002s"><rect x="460" y="170" width="110" height="150" fill="#d4dada" class="s"/><text x="515" y="252" font-size="17" text-anchor="middle" letter-spacing="1">HISTORY</text></g><g class="seg" style="animation-delay:1.6s"><rect x="570" y="170" width="70" height="150" fill="#ffad97" class="s"/><text x="605" y="252" font-size="17" text-anchor="middle" letter-spacing="1">USER</text></g>
+     <text x="650" y="260" font-size="40" class="cur">▍</text>
+</svg>

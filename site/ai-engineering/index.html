@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What Is AI Engineering? · AIE</title>
+    <meta name="description" content="A visual, interactive introduction to AI engineering: from next-token prediction to foundation models, how to plan an AI application, and the three-layer stack AI engineers work in." />
+    <meta property="og:title" content="What Is AI Engineering?" />
+    <meta property="og:description" content="From next-token prediction to foundation models: why the hard problem moved from training models to adapting them, and the three-layer stack AI engineers work in." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">What Is AI Engineering?</h1>
+        <p class="hero-sub">From next-token prediction to foundation models: why the hard problem moved from training models to adapting them, and the three-layer stack AI engineers work in.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          <strong>AI engineering</strong> is the discipline of building applications by adapting large pre-trained
+          foundation models, rather than training models from scratch. Someone else trained the model. Your job is to
+          make that general model reliably useful for one specific task.
+        </p>
+        <p class="body-text">
+          That sounds like a small change of starting point. It isn't. It changes which skills matter, what can go
+          wrong, and what you spend your time on. To see why, start where the models started: with a very simple
+          training task that turned out to scale.
+        </p>
+
+        <!-- ============ STORY ============ -->
+        <h2 class="body-header"><span class="marker">From language models to foundation models</span></h2>
+        <p class="body-text">
+          A language model predicts the next token given the previous tokens. That is all it does. But do it on
+          trillions of tokens of text and the model has to learn grammar, facts, reasoning patterns and style to get
+          good at the prediction. Three steps take you from there to a new engineering discipline. Scroll through them.
+        </p>
+      </div>
+
+      <section class="scrolly" id="story-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="story-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">0</span>A language model</h3>
+            <p>Give it the tokens so far and it returns a probability for every possible next token. Here it reads <code>Language models predict the next</code> and puts most of its probability on <code>token</code>.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>The unlock: self-supervision</h3>
+            <p>Where do the training labels come from? From the text itself. The label for every position is simply the <strong>next token</strong> in text that already exists, so no human has to label anything.</p>
+            <p>Slide a window along any sentence and every position becomes a free training example.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Language models → LLMs</h3>
+            <p>Unlimited free labels mean you can scale the data and the model size enormously. Language models became <strong>large</strong> language models.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>LLMs → foundation models</h3>
+            <p>Models became <strong>multimodal</strong> (text, images, audio and video) and <strong>general-purpose</strong>. One model is no longer built for one task.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>One foundation, thousands of apps</h3>
+            <p>That one model becomes the <em>foundation</em> for thousands of different applications: coding tools, writing assistants, support bots, search, data extraction and agents.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Foundation models → AI engineering</h3>
+            <p>The model is available as a service (an <strong>API</strong>) or as <strong>open weights</strong>. So the hard problem shifts from “train a model” to “make this general model reliably useful for my specific task.”</p>
+            <p>That shift is what AI engineering is.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Specialist vs generalist</h3>
+            <p>Traditional ML is like hiring and training a <strong>specialist</strong> from school. AI engineering is like hiring a brilliant <strong>generalist</strong> and giving them the right instructions, reference documents, tools and feedback.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <div class="callout callout--oneline">
+          An AI engineer doesn't build the model. They build everything that makes a general model useful for a specific job:
+          the instructions, the context, the tools and the evaluation.
+        </div>
+
+        <!-- ============ LABELS ============ -->
+        <h2 class="body-header"><span class="marker">Where the labels come from</span></h2>
+        <p class="body-text">
+          Self-supervision is the unlock, so it's worth being precise about it. Machine learning has three ways of
+          getting a training signal, and they differ in one thing: <strong>where the labels come from</strong>.
+        </p>
+        <ul class="list">
+          <li><strong>Supervised</strong>: humans label each example. Accurate, but every label costs a person's time, so labels are slow and expensive to collect at scale.</li>
+          <li><strong>Unsupervised</strong>: no labels at all. The algorithm finds structure on its own.</li>
+          <li><strong>Self-supervised</strong>: the labels are derived from the input itself, so they are free and effectively unlimited.</li>
+        </ul>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-controls" id="labels-controls"></div>
+          <div class="viz-frame" id="labels-viz"></div>
+          <figcaption class="figure-caption">Switch between the three. Watch who does the labelling: a person, nobody, or the data itself. Emails, customers and sentences are illustrative.</figcaption>
+        </figure>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Type</th><th>Where labels come from</th><th>Example</th></tr></thead>
+            <tbody>
+              <tr><td>Supervised</td><td>Humans label each example</td><td>Spam / not spam</td></tr>
+              <tr><td>Unsupervised</td><td>No labels; find structure</td><td>Clustering customers</td></tr>
+              <tr><td>Self-supervised</td><td>Labels derived from the input itself</td><td>Predict the next word; predict a masked word</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 class="body-header"><span class="marker">Two ways to hide a word</span></h2>
+        <p class="body-text">
+          There are two classic self-supervised tasks, and they produce two families of model. What separates them is
+          <strong>which context the model is allowed to see</strong> when it predicts.
+        </p>
+        <ul class="list">
+          <li><strong>Autoregressive</strong> (causal, decoder-only) models predict the next token using only the previous tokens. GPT, Claude, Llama and Gemini work this way. Used for <strong>generation</strong>.</li>
+          <li><strong>Masked</strong> (encoder-only) models predict a missing token using the context on both sides. BERT works this way. Used for <strong>classification, embeddings and retrieval</strong>.</li>
+        </ul>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-controls" id="lmtypes-controls"></div>
+          <div class="viz-frame" id="lmtypes-viz"></div>
+          <div class="viz-controls" id="lmtypes-actions"></div>
+          <figcaption class="figure-caption">Click any word to make it the prediction target. An autoregressive model sees only the words to its left; a masked model sees both sides. Predicted probabilities are illustrative.</figcaption>
+        </figure>
+        <p class="body-text">
+          Seeing both sides makes a masked model better at <em>understanding</em> a sentence it already has. But you
+          cannot generate text that way, because when you write, the words on the right don't exist yet. An
+          autoregressive model is trained under exactly the conditions it will be used in: predict the next token,
+          append it, repeat.
+        </p>
+
+        <!-- ============ APPLICATIONS ============ -->
+        <h2 class="body-header"><span class="marker">What people build</span></h2>
+        <p class="body-text">
+          One general model, many applications. These eight categories cover most of what gets built on foundation
+          models. As you read them, ask which one you would trust first inside your own organisation.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame" id="apps-viz"></div>
+          <figcaption class="figure-caption">The eight common application categories, with typical examples of each. Hover a tile to bring it forward.</figcaption>
+        </figure>
+        <p class="body-text">
+          Inside companies there is a common order of play. Teams usually deploy <strong>internal-facing</strong> use
+          cases first: the risk is lower and there are humans in the loop to catch mistakes. <strong>External-facing</strong>
+          use cases come once evaluation and guardrails mature.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="rollout-viz"></div>
+          <div class="viz-controls" id="rollout-controls"></div>
+          <figcaption class="figure-caption">Drag the maturity of your evaluation and guardrails. Internal tools ship first with a person checking the output; customer-facing ones unlock later. The grouping and thresholds are illustrative.</figcaption>
+        </figure>
+
+        <!-- ============ PLANNING ============ -->
+        <h2 class="body-header"><span class="marker">Planning an AI application</span></h2>
+        <p class="body-text">Before writing any code, answer four questions.</p>
+        <ol class="list plan-list">
+          <li><strong>Use case evaluation</strong>: should we build this at all?</li>
+          <li><strong>Setting expectations</strong>: what does success look like?</li>
+          <li><strong>Milestone planning</strong>: how will we get from a demo to something reliable?</li>
+          <li><strong>Maintenance</strong>: what happens when the model, the price or the API changes?</li>
+        </ol>
+
+        <h3 class="body-header body-subheader">1 · Should we build this at all?</h3>
+        <p class="body-text">
+          Ask whether the use case is a <strong>threat</strong> (competitors will do it), an <strong>opportunity</strong>
+          (new revenue or efficiency) or merely <strong>nice to have</strong>. Then decide what role AI plays in the
+          product:
+        </p>
+        <ul class="list">
+          <li><strong>Critical vs complementary</strong>: does the product still work without the AI?</li>
+          <li><strong>Reactive vs proactive</strong>: does it answer requests, or surface things unprompted?</li>
+          <li><strong>Dynamic vs static</strong>: is it personalised per user, or one model for everyone?</li>
+        </ul>
+        <p class="body-text">
+          And should a human be in the loop? The safe default is to start with AI <em>assisting</em> humans, then
+          progressively automate as you gain evidence that it works.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Whenever you plan something built on AI, start by asking <strong>what does a wrong answer cost?</strong>
+          That single question decides human-in-the-loop, guardrails and evaluation depth.
+        </div>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="cost-viz"></div>
+          <div class="viz-controls" id="cost-controls"></div>
+          <figcaption class="figure-caption">Slide the cost of a wrong answer and watch the three decisions it drives move together. Example use cases and settings are illustrative.</figcaption>
+        </figure>
+
+        <h3 class="body-header body-subheader">2 · What does success look like?</h3>
+        <p class="body-text">
+          Define <strong>business metrics</strong> first, for example the percentage of support tickets resolved without
+          escalation. Then set <strong>usefulness thresholds</strong> the system must clear: quality, latency (time to
+          first token and total time), cost per request, and fairness. A system that is accurate but too slow or too
+          expensive is not useful.
+        </p>
+
+        <h3 class="body-header body-subheader">3 · Plan for the long tail</h3>
+        <p class="body-text">
+          It's easy to get from 0 to 60% quality: a demo in a weekend. Going from <strong>60% to 95%</strong> is where
+          most of the effort goes. Plan for that long tail.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="tail-viz"></div>
+          <div class="viz-controls" id="tail-controls"></div>
+          <figcaption class="figure-caption">Pick a target quality. The curve is an illustrative diminishing-returns model calibrated so the weekend demo reaches 60%; real projects differ, but the shape is the point.</figcaption>
+        </figure>
+
+        <h3 class="body-header body-subheader">4 · Maintenance</h3>
+        <p class="body-text">
+          Models, prices and APIs change every few months. Design so you can <strong>swap models, re-run evals and
+          roll back</strong>. If your evaluation is automated, swapping in a newer or cheaper model is a measured decision
+          instead of a leap of faith.
+        </p>
+
+        <!-- ============ STACK ============ -->
+        <h2 class="body-header"><span class="marker">The AI engineering stack</span></h2>
+        <p class="body-text">
+          Everything above lives in a stack of three layers. Most AI engineering happens at the top, in
+          <strong>application development</strong>. Below it sits <strong>model development</strong>, and under both
+          sits the <strong>infrastructure</strong> that serves models and stores data.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame stack-frame" id="stack-viz"></div>
+          <div class="viz-controls" id="stack-controls"></div>
+          <figcaption class="figure-caption">Click a layer, or pick a role, to see what lives there and who works there.</figcaption>
+        </figure>
+        <p class="body-text">
+          The layers are not walls. An AI engineer at the application layer still needs to know enough about
+          finetuning and inference optimisation to know when to reach for them, and enough about serving to reason
+          about latency and cost.
+        </p>
+      </div>
+
+      <!-- ============ ML vs AI (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">AI engineering vs ML engineering</h2>
+          <p class="body-text">
+            AI engineering grew out of ML engineering, and the two share a lot. But almost every dimension shifts once
+            the model is someone else's foundation model. Scroll to build the comparison one row at a time.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="compare-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="compare-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Starting point</h3>
+              <p>ML engineers <strong>train their own model</strong>, often from data they own. AI engineers <strong>adapt someone else's foundation model</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Model size</h3>
+              <p>Classic ML models are small to medium. Foundation models are <strong>very large</strong>, so compute, latency and cost dominate the engineering conversation.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Outputs</h3>
+              <p>ML outputs are mostly <strong>closed-ended</strong>: a class or a number you can check against a label. Foundation models produce <strong>open-ended</strong> text and images, with many correct answers. Evaluation becomes much harder.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Main adaptation tools</h3>
+              <p>ML engineers reach for features, architecture and training. AI engineers reach for <strong>prompting, RAG, agents and finetuning</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>Interface</h3>
+              <p>ML is <strong>data first, product later</strong>. AI engineering is often <strong>product first</strong>: build a demo, get users, collect data, improve.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>And full-stack?</h3>
+              <p>The boundary is blurring. Because models are API calls, web developers can build AI products quickly. Much of AI engineering now looks like full-stack work with extra emphasis on <strong>evaluation, prompt and context management, and cost</strong>.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout callout--analogy">
+            <span class="callout-label">Why evaluation is the hard part</span>
+            When a model outputs a class, you compare it with the label and you are done. When it outputs an email
+            summary, there are many correct answers and no single label to compare against. That is why the hardest part
+            of AI engineering is evaluating open-ended outputs, and why evaluation gets
+            <a href="../evaluation/">two chapters of its own</a>.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ ROLES ============ -->
+        <h2 class="body-header"><span class="marker">Three roles, side by side</span></h2>
+        <p class="body-text">
+          Three job titles sit close to this work and are easy to confuse. They share tools but differ in what they own.
+        </p>
+        <div class="table-wrap roles-table">
+          <table class="table">
+            <thead>
+              <tr><th></th><th>AI Engineer / GenAI Engineer</th><th>ML Engineer</th><th>AI Forward Deployed Engineer (FDE)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Core job</td><td>Build products on top of foundation models someone else trained</td><td>Train, tune and serve models (often from data you own)</td><td>Embed with a customer and take AI from prototype to production inside their systems</td></tr>
+              <tr><td>Main levers</td><td>Prompts, context, RAG, agents, evals, finetuning (PEFT), serving</td><td>Feature engineering, model architecture, training pipelines</td><td>All of the AI-engineer levers + integration, scoping, stakeholder management</td></tr>
+              <tr><td>Data</td><td>Mostly unstructured text/images; evaluation data matters most</td><td>Labeled, often tabular, large training sets</td><td>Whatever messy data the customer has</td></tr>
+              <tr><td>Biggest risk</td><td>Shipping something you can't evaluate</td><td>Model not generalizing</td><td>Building the wrong thing for the customer, or a demo that never reaches production</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout callout--oneline">
+          An AI engineer <strong>adapts</strong> models; an ML engineer <strong>builds</strong> models; an FDE
+          <strong>delivers</strong> adapted models into a specific customer's world and owns the outcome.
+        </div>
+        <p class="body-text">
+          Palantir coined the FDE role (as “Forward Deployed Software Engineer”) over a decade ago; today OpenAI,
+          Anthropic, xAI, Scale and many startups hire FDEs. An FDE sits with an enterprise or government customer and
+          owns the deployment end to end: discovery, technical scoping, system design, building, rollout, and reporting
+          what they learn back to the product and research teams. Think “hands-on CTO of a small, high-stakes project”,
+          writing production code in the customer's codebase.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">Check yourself</span>
+          Pick one AI system you have used or built. Can you say how it chunks its documents, which embedding model it
+          uses and what that was compared against, how it is evaluated, and what it costs and how fast it is? Each gap is
+          a thread worth pulling, and later articles pull every one of them.
+        </div>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Check yourself</span></div>
+          <ol>
+            <li><strong>What made it possible to scale language models?</strong> Self-supervision: next-token prediction takes its labels from the text itself.</li>
+            <li><strong>Which model family generates text, and which is built for understanding?</strong> Autoregressive (GPT, Claude) generates; masked (BERT) is for classification and embeddings.</li>
+            <li><strong>What are the four planning questions, in order?</strong> Use-case value → success metrics → milestones (expect a long 60% → 95% tail) → maintenance.</li>
+            <li><strong>What are the three layers of the AI engineering stack?</strong> Application, model, infrastructure.</li>
+            <li><strong>What is the hardest part of AI engineering, and why?</strong> Evaluating open-ended outputs: you adapt someone else's model, and there are many correct answers.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 1.</li>
+          <li>Radford et al., “Improving Language Understanding by Generative Pre-Training” (GPT), OpenAI, 2018.</li>
+          <li>Devlin et al., “BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding”, 2018.</li>
+          <li>Bommasani et al., “On the Opportunities and Risks of Foundation Models”, Stanford CRFM, 2021.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

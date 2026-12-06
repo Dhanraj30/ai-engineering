@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.bar{transform-box:fill-box;transform-origin:bottom;animation:grow 2.4s ease-in-out infinite alternate;stroke:#232f3e;stroke-width:4}
+     @keyframes grow{0%{transform:scaleY(.35)}100%{transform:scaleY(1)}}
+     .blink{animation:bl 1.2s steps(2) infinite}@keyframes bl{50%{opacity:.25}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<rect class="bar" style="animation-delay:0s" x="120" y="107.5" width="80" height="212.5" fill="#ff9900"/><rect class="bar" style="animation-delay:0.25s" x="240" y="195" width="80" height="125" fill="#ffdf50"/><rect class="bar" style="animation-delay:0.5s" x="360" y="230" width="80" height="90" fill="#ffdf50"/><rect class="bar" style="animation-delay:0.75s" x="480" y="257.5" width="80" height="62.5" fill="#ffdf50"/><rect class="bar" style="animation-delay:1s" x="600" y="285" width="80" height="35" fill="#ffdf50"/><line x1="90" x2="710" y1="320" y2="320" class="s"/><rect x="70" y="370" width="96" height="56" rx="4" fill="#fbd8bf" class="s"/><text class="mono" x="118" y="407" font-size="28" text-anchor="middle">The</text><rect x="178" y="370" width="96" height="56" rx="4" fill="#fbd8bf" class="s"/><text class="mono" x="226" y="407" font-size="28" text-anchor="middle">cat</text><rect x="286" y="370" width="96" height="56" rx="4" fill="#fbd8bf" class="s"/><text class="mono" x="334" y="407" font-size="28" text-anchor="middle">sat</text><rect x="394" y="370" width="74" height="56" rx="4" fill="#fbd8bf" class="s"/><text class="mono" x="431" y="407" font-size="28" text-anchor="middle">on</text><rect x="480" y="370" width="96" height="56" rx="4" fill="#fbd8bf" class="s"/><text class="mono" x="528" y="407" font-size="28" text-anchor="middle">the</text><rect x="588" y="370" width="90" height="56" rx="4" fill="#ffdf50" class="s blink"/><text class="mono blink" x="633" y="407" font-size="28" text-anchor="middle">?</text>
+</svg>

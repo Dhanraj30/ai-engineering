@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Evaluating AI Systems · AIE</title>
+    <meta name="description" content="A visual, interactive guide to evaluating AI systems: perplexity, pass@k, similarity metrics, LLM judges and their biases, Elo arenas, latency and cost, model selection and the eval-driven development loop." />
+    <meta property="og:title" content="Evaluating AI Systems" />
+    <meta property="og:description" content="Perplexity, pass@k, LLM judges and Elo arenas. How to measure open-ended outputs, and how to build the eval pipeline that gates every change." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Evaluating AI Systems</h1>
+        <p class="hero-sub">Perplexity, pass@k, LLM judges and Elo arenas. How to measure open-ended outputs, and how to build the eval pipeline that gates every change.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          In AI engineering the model is someone else's, the prompts change daily and the outputs are open-ended. So the
+          team that can <strong>measure quality quickly</strong> is the team that can improve it. That is why evaluation
+          gets two chapters, and why “how would you know it's working?” is the first question to ask of any AI
+          system you design.
+        </p>
+        <div class="callout callout--oneline">
+          Outputs are open-ended, so you combine <strong>exact metrics</strong> where possible, <strong>AI-as-a-judge</strong>
+          where necessary, and <strong>human review</strong> to calibrate both.
+        </div>
+
+        <h2 class="body-header"><span class="marker">Why it's hard</span></h2>
+        <ul class="list">
+          <li><strong>Open-ended outputs.</strong> There are many correct answers to “summarize this email.”</li>
+          <li><strong>Black boxes.</strong> You often can't see the training data or the architecture.</li>
+          <li><strong>Benchmarks saturate.</strong> Models quickly hit near-perfect scores on public tests, and test data may have leaked into training (<em>contamination</em>).</li>
+          <li><strong>Ever more capable models.</strong> Evaluating a PhD-level answer needs PhD-level evaluators.</li>
+        </ul>
+
+        <!-- ============ LM METRICS ============ -->
+        <h2 class="body-header"><span class="marker">How surprised is the model?</span></h2>
+        <p class="body-text">
+          The first family of metrics measures how well a model predicts text. They are useful for comparing base models,
+          detecting data contamination and filtering data for quality. They are <em>not</em> a way to judge a chat answer.
+          All of them start from one idea: <strong>surprise</strong>. A token the model gave probability 0.5 is a little
+          surprising (1 bit); one it gave 0.01 is very surprising (about 6.6 bits).
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Metric</th><th>Plain meaning</th><th>Formula / note</th></tr></thead>
+            <tbody>
+              <tr><td>Entropy (H)</td><td>Average “surprise” (information) per token in the true data</td><td><span class="tex">H(P) = -\sum_x P(x)\log P(x)</span></td></tr>
+              <tr><td>Cross-entropy</td><td>Average surprise when you predict the data with your model Q</td><td><span class="tex">H(P,Q) = -\sum_x P(x)\log Q(x)</span>; lower is better</td></tr>
+              <tr><td>Bits-per-character / bits-per-byte</td><td>Cross-entropy normalised per character or byte, so different tokenizers can be compared</td><td>—</td></tr>
+              <tr><td>Perplexity (PPL)</td><td>“How many equally likely choices the model is torn between” at each step</td><td><span class="tex">\text{PPL} = 2^{H(P,Q)\,\text{in bits}} = e^{H(P,Q)\,\text{in nats}}</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          Cross-entropy can never be lower than the entropy of the data itself: the gap between them is how much worse your
+          model is than the truth. Shape the true distribution and the model's guess below and watch the three numbers move.
+        </p>
+      </div>
+
+      <section class="figure figure--wide reveal">
+        <div class="viz-controls" id="ppl-controls"></div>
+        <div class="viz-frame" id="ppl-viz"></div>
+        <div class="viz-controls" id="ppl-actions"></div>
+        <figcaption class="figure-caption">Drag the bars of the <b>model's prediction Q</b> (or pick a preset). The true next-token distribution <b>P</b> is fixed by the kind of text. Perplexity is shown as the number of equally likely choices it is equivalent to. Distributions are illustrative.</figcaption>
+      </section>
+
+      <div class="prose">
+        <p class="body-text">
+          Reading perplexity: <strong>lower</strong> means more confident and more accurate predictions. It is higher for
+          creative, unpredictable text and lower for structured text such as code and HTML. Post-trained (chat) models
+          often have <em>higher</em> perplexity than base models, because alignment changes their distribution. And an
+          unusually <em>low</em> perplexity on a benchmark can signal that the model has memorised it.
+        </p>
+
+        <!-- ============ EXACT ============ -->
+        <h2 class="body-header"><span class="marker">Exact evaluation first</span></h2>
+        <p class="body-text">
+          Whenever you can check an answer without judgement, do. <strong>Functional correctness</strong> asks “does it
+          work?”: run the code against unit tests, execute the SQL and compare result sets, check that the JSON validates.
+          For code, the standard metric is <strong>pass@k</strong>: the probability that at least one of <span class="tex">k</span>
+          generated samples passes the tests.
+        </p>
+        <p class="body-text">
+          You estimate it by generating <span class="tex">n \ge k</span> samples per problem, counting the <span class="tex">c</span>
+          that pass, and asking how likely a random draw of <span class="tex">k</span> of them is to contain at least one
+          passing sample. The chance that all <span class="tex">k</span> fail is the number of all-failing draws over the
+          number of draws:
+        </p>
+        <div class="tex-block">\text{pass@}k = 1 - \frac{\binom{n-c}{k}}{\binom{n}{k}}</div>
+      </div>
+
+      <section class="figure figure--wide reveal">
+        <div class="viz-frame" id="passk-viz"></div>
+        <div class="viz-controls" id="passk-controls"></div>
+        <figcaption class="figure-caption">Each square is one generated solution: <b>green</b> passes the unit tests. Change how many you generate and how many pass. The curve shows pass@k for every k; the highlighted draw is one random set of k samples.</figcaption>
+      </section>
+
+      <div class="prose">
+        <!-- ============ SIMILARITY ============ -->
+        <h2 class="body-header"><span class="marker">Similarity against a reference</span></h2>
+        <p class="body-text">
+          When you have a “gold” reference answer, you can score an output by how similar it is. There are three
+          families, and they disagree in instructive ways.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Method</th><th>How it works</th><th>Strength / weakness</th></tr></thead>
+            <tbody>
+              <tr><td>Exact match</td><td>Output must equal the reference</td><td>Great for short factual answers; useless for long text</td></tr>
+              <tr><td>Lexical similarity (BLEU, ROUGE, edit distance)</td><td>Count overlapping n-grams / characters</td><td>Cheap; penalises valid paraphrases. BLEU ≈ precision-oriented (translation), ROUGE ≈ recall-oriented (summarisation)</td></tr>
+              <tr><td>Semantic similarity (BERTScore, embedding cosine)</td><td>Compare meaning via embeddings</td><td>Handles paraphrase; depends on embedding quality</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <section class="figure figure--wide reveal">
+        <div class="viz-controls" id="sim-controls"></div>
+        <div class="viz-frame" id="sim-viz"></div>
+        <figcaption class="figure-caption">Pick a candidate answer. Lexical scores are computed live (BLEU-2 with brevity penalty, ROUGE-1 recall, character edit similarity; overlapping words are highlighted). The semantic score is an illustrative embedding cosine.</figcaption>
+      </section>
+
+      <div class="prose">
+        <p class="body-text">
+          Notice the failure modes. A valid paraphrase scores near zero on exact match and poorly on BLEU and ROUGE,
+          because it shares few words with the reference. A <em>contradiction</em> that reuses the reference's words scores
+          well on every lexical metric. Semantic similarity rescues the paraphrase, but it is only as good as the embedding
+          model, and many embeddings barely notice a negation.
+        </p>
+
+        <!-- ============ EMBEDDINGS ============ -->
+        <h2 class="body-header"><span class="marker">Embeddings in one page</span></h2>
+        <p class="body-text">
+          An <strong>embedding</strong> is a vector (a list of numbers, e.g. 768 or 1,536 dimensions) that represents the
+          meaning of a piece of data. Similar meanings land on nearby vectors. Similarity is usually measured with
+          <strong>cosine similarity</strong>, the cosine of the angle between two vectors, from −1 to 1:
+        </p>
+        <div class="tex-block">\cos(\mathbf{a}, \mathbf{b}) = \frac{\mathbf{a}\cdot\mathbf{b}}{\lVert\mathbf{a}\rVert\,\lVert\mathbf{b}\rVert}</div>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-frame" id="cos-viz"></div>
+          <div class="viz-controls" id="cos-controls"></div>
+          <figcaption class="figure-caption">Drag the two arrow heads, or click a phrase to snap an arrow to it. Cosine only cares about the angle, so stretching an arrow doesn't change the score. Real embeddings have hundreds of dimensions; these 2-D positions are illustrative.</figcaption>
+        </figure>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · GPS for meaning</span>
+          An embedding is a GPS coordinate for meaning. “cancel my plan” and “how do I unsubscribe” land in the same
+          neighbourhood even though they share no words.
+        </div>
+        <p class="body-text">
+          Embeddings are produced by embedding models (sentence-transformer or BERT-style encoders, or provider embedding
+          APIs). Multimodal embeddings (CLIP-style) put text and images in the same space. They are used for semantic
+          search and RAG, clustering, deduplication, classification, recommendation, semantic caching, and evaluation.
+        </p>
+
+        <!-- ============ JUDGE ============ -->
+        <h2 class="body-header"><span class="marker">AI as a judge</span></h2>
+        <p class="body-text">
+          For criteria that no formula captures (helpfulness, tone, faithfulness) you can use a strong model to score or
+          compare outputs. An <strong>LLM-as-a-judge</strong> is fast, cheap relative to humans, works for open-ended
+          criteria and can explain its scores. Three set-ups are common:
+        </p>
+        <ol class="list">
+          <li><strong>Pointwise scoring</strong>: “Rate this answer's faithfulness to the context from 1–5.”</li>
+          <li><strong>Reference-based</strong>: “Does this answer match the reference answer?”</li>
+          <li><strong>Pairwise comparison</strong>: “Which response, A or B, better answers the question?” Usually more reliable than absolute scores.</li>
+        </ol>
+        <p class="body-text">
+          But a judge is a model, and it has biases. Memorise these, with their fixes:
+        </p>
+        <ul class="list">
+          <li><strong>Position bias</strong>: prefers the first (or second) option. <em>Fix:</em> evaluate both orders.</li>
+          <li><strong>Verbosity / length bias</strong>: prefers longer answers. <em>Fix:</em> a rubric that rewards concision; length-controlled comparisons.</li>
+          <li><strong>Self-preference</strong>: prefers outputs from its own model family. <em>Fix:</em> use a different judge model.</li>
+          <li><strong>Inconsistency</strong>: scores vary run to run. <em>Fix:</em> low temperature, multiple samples, a clear rubric with examples.</li>
+          <li><strong>Criteria ambiguity</strong>: “faithfulness” means different things to different judges and tools, so scores aren't comparable across tools.</li>
+          <li><strong>Cost and latency</strong>: a judge on every production request can double costs. Sample instead.</li>
+        </ul>
+      </div>
+
+      <section class="figure figure--wide reveal">
+        <div class="viz-frame" id="judge-viz"></div>
+        <div class="viz-controls" id="judge-controls"></div>
+        <figcaption class="figure-caption">A simulated pairwise judge, asked the same question in both orders. Pad answer B, change who wrote it, then switch the fixes on. The judge's biases are a hand-built illustrative model, not measurements of a real judge.</figcaption>
+      </section>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">Judge best practices</span>
+          Write a precise rubric with a small integer scale and examples of each score; ask for reasoning before the score;
+          prefer binary or pairwise questions; <strong>validate the judge against human labels</strong> (measure agreement)
+          before trusting it; and version the judge prompt and model like code. Specialised judges exist too: small trained
+          classifiers for toxicity, reward models, and preference models.
+        </div>
+
+        <!-- ============ ARENA ============ -->
+        <h2 class="body-header"><span class="marker">Ranking models with pairwise battles</span></h2>
+        <p class="body-text">
+          Instead of absolute scores, you can collect many pairwise “A vs B” preferences, from users or from judges, and
+          compute a ranking with a rating algorithm such as <strong>Elo</strong>, <strong>Bradley–Terry</strong> or
+          <strong>TrueSkill</strong>. Public leaderboards such as LMArena (formerly Chatbot Arena) work this way. In Elo,
+          each model has a rating; the expected chance that A beats B depends on the rating gap, and every result nudges both
+          ratings towards what actually happened:
+        </p>
+        <div class="tex-block">E_A = \frac{1}{1 + 10^{(R_B - R_A)/400}} \qquad R_A \leftarrow R_A + K\,(S_A - E_A)</div>
+      </div>
+
+      <section class="figure figure--wide reveal">
+        <div class="viz-frame" id="elo-viz"></div>
+        <div class="viz-controls" id="elo-controls"></div>
+        <figcaption class="figure-caption">Five models with hidden true strengths (illustrative). Each battle picks two at random; the stronger one usually, but not always, wins. Every model starts at 1000. Run battles and watch the ratings sort themselves out.</figcaption>
+      </section>
+
+      <div class="prose">
+        <p class="body-text">
+          <strong>Strengths:</strong> “which is better?” is easier for raters than “score this 1–10”; rankings are harder
+          to game; and they capture overall preference. <strong>Weaknesses:</strong> you need many comparisons, so it scales
+          poorly with many models; a preference isn't the same as correctness; raters may prefer confident or long answers;
+          and a ranking tells you which model is better, <em>not whether it's good enough</em> for your use case.
+        </p>
+
+        <!-- ============ CHAPTER 4 ============ -->
+        <h2 class="body-header"><span class="marker">Evaluating your system in practice</span></h2>
+        <div class="callout callout--oneline">
+          Define what “good” means for your application, pick models against those criteria, and build an evaluation
+          pipeline that tests every component and runs on every change.
+        </div>
+        <p class="body-text">Four criteria define “good” for almost any application.</p>
+        <ol class="list">
+          <li><strong>Domain-specific capability.</strong> Can the model do the task at all: coding, legal reasoning, a specific language? Evaluate with domain benchmarks and your own task data; for closed-ended tasks use multiple-choice or execution checks.</li>
+          <li><strong>Generation capability.</strong> <em>Factual consistency</em>, both <em>local</em> (consistent with the provided context: faithfulness, groundedness) and <em>global</em> (consistent with world knowledge). Check it with LLM judges, entailment (NLI) models, self-consistency (if the model's own samples disagree, it may be hallucinating) and search-augmented verification of each claim. Also <em>safety</em> (toxicity, harmful advice, bias, privacy leaks, copyright) and fluency, coherence and relevance.</li>
+          <li><strong>Instruction-following.</strong> Does it obey format, length, language, style, “use only these sources”, “output valid YAML”? Benchmarks such as IFEval check verifiable instructions; in production it shows up as structured-output and policy-compliance rates.</li>
+          <li><strong>Cost and latency.</strong> The four numbers below.</li>
+        </ol>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Metric</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td>TTFT: time to first token</td><td>Perceived responsiveness (streaming)</td></tr>
+              <tr><td>TPOT: time per output token (inter-token latency)</td><td>Reading speed of the stream</td></tr>
+              <tr><td>Total latency</td><td>≈ TTFT + TPOT × (output tokens − 1)</td></tr>
+              <tr><td>Cost per request</td><td>(input tokens × input price) + (output tokens × output price)</td></tr>
+              <tr><td>Throughput</td><td>Tokens or requests per second the system sustains</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tex-block">\text{latency} \approx \text{TTFT} + \text{TPOT} \times (n - 1)</div>
+      </div>
+
+      <section class="figure figure--wide reveal">
+        <div class="viz-frame" id="lat-viz"></div>
+        <div class="viz-controls" id="lat-controls"></div>
+        <div class="viz-controls" id="lat-actions"></div>
+        <figcaption class="figure-caption">Set the request's shape and the provider's speed and prices, then press <b>Stream</b> to watch the tokens arrive. The constraints are the notes' example: p95 TTFT &lt; 1 s and cost &lt; $0.01 per request. Speeds and prices are illustrative defaults: use your provider's.</figcaption>
+      </section>
+
+      <div class="prose">
+        <p class="body-text">
+          Treat cost and latency as <strong>constraints</strong>, not as things to trade off case by case: “p95 TTFT &lt; 1 s,
+          cost &lt; $0.01 per request”, and then maximise quality within them.
+        </p>
+
+        <!-- ============ MODEL SELECTION ============ -->
+        <h2 class="body-header"><span class="marker">Choosing a model</span></h2>
+        <p class="body-text">
+          With criteria in hand, model selection is a funnel. Each stage is cheaper than the next, so you use it to throw
+          away as many candidates as possible before spending effort on the survivors.
+        </p>
+      </div>
+
+      <section class="scrolly" id="funnel-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="funnel-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">0</span>Every model you could use</h3>
+            <p>Start with the whole market: commercial APIs and open-weight models, large and small. Each dot is one candidate.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Filter by hard attributes</h3>
+            <p>Throw out anything that breaks a hard requirement: <strong>licence</strong>, data-privacy rules, deployment options (API vs self-host), <strong>context length</strong>, modality, price and latency. No evaluation needed; these are yes/no.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Shortlist with public data</h3>
+            <p>Use benchmarks and leaderboards <strong>for your type of task</strong> to rank what's left and keep a handful. Watch for contamination (test data in training data) and saturation, and check whether a leaderboard aggregates many unrelated benchmarks.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Run your own evaluation</h3>
+            <p>Now spend real effort, but only on the shortlist: <strong>your data, your prompts, your criteria</strong>. Trust your private eval set most. Here the public leader is not your winner.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Monitor in production</h3>
+            <p>Models and traffic change. Keep scoring live traffic and <strong>re-evaluate continuously</strong>; when quality drifts or a better candidate appears, go round the funnel again.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <h2 class="body-header"><span class="marker">Build or buy?</span></h2>
+        <p class="body-text">One of the first forks in the funnel: call a commercial API, or self-host an open-weight model?</p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Factor</th><th>Commercial API</th><th>Self-hosted open model</th></tr></thead>
+            <tbody>
+              <tr><td>Quality at the frontier</td><td>Usually best</td><td>Catching up; strong for many tasks</td></tr>
+              <tr><td>Data privacy / residency</td><td>Data leaves your infra (check terms; enterprise options exist)</td><td>Full control</td></tr>
+              <tr><td>Cost</td><td>Pay per token; no infra team</td><td>GPUs + engineers; cheaper at very high volume</td></tr>
+              <tr><td>Control &amp; customisation</td><td>Limited (prompting, some finetuning)</td><td>Full: finetune, quantise, inspect logprobs</td></tr>
+              <tr><td>Reliability</td><td>Rate limits, outages, model deprecations</td><td>Your own SLOs, your own on-call</td></tr>
+              <tr><td>Speed to start</td><td>Minutes</td><td>Weeks</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          “Open vs closed” is rarely a single answer. A common mature pattern is <strong>both</strong>: an API model for
+          hard queries, a small self-hosted model for high-volume easy queries, behind a router.
+        </div>
+
+        <!-- ============ PIPELINE ============ -->
+        <h2 class="body-header"><span class="marker">Designing your evaluation pipeline</span></h2>
+        <p class="body-text">
+          <strong>Step 1: evaluate every component, not just the final answer.</strong> For a RAG system, evaluate retrieval
+          (did we fetch the right chunk?) separately from generation (did the answer use it faithfully?). For agents,
+          evaluate each step: tool choice, arguments, final outcome. Retrieval and generation fail independently, so debug
+          them separately.
+        </p>
+        <p class="body-text">
+          <strong>Step 2: write an evaluation guideline.</strong> Define what good and bad look like, with examples; specify
+          scoring rubrics; and tie each metric to a business metric (“factual consistency ≥ 95% is required before automating
+          replies”).
+        </p>
+        <p class="body-text"><strong>Step 3: define methods and data.</strong></p>
+        <ul class="list">
+          <li>Choose a method per criterion: exact, judge, human, or user feedback.</li>
+          <li>Build an evaluation set: start with <strong>50–100 hand-labelled realistic examples</strong>; grow it from production failures.</li>
+          <li><strong>Slice results</strong> by user type, language, topic and input length. Averages hide failures.</li>
+          <li>Ensure enough samples for statistical confidence; compare versions with bootstrap confidence intervals.</li>
+          <li>Evaluate the evaluation: check judge–human agreement and run-to-run consistency.</li>
+        </ul>
+        <p class="body-text">
+          Slicing deserves a picture, because an average can do worse than hide a failure: it can point the wrong way.
+          That is <strong>Simpson's paradox</strong>.
+        </p>
+        <figure class="figure figure--narrow reveal">
+          <div class="viz-controls" id="slice-controls"></div>
+          <div class="viz-frame" id="slice-viz"></div>
+          <figcaption class="figure-caption">Two models scored on production logs, where a router sent them different mixes of easy and hard tickets. Each square is 10 tickets; filled squares passed. Toggle the view. Numbers are illustrative.</figcaption>
+        </figure>
+      </div>
+
+      <!-- ============ EVAL-DRIVEN LOOP (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">The eval-driven development loop</h2>
+          <p class="body-text">
+            This is how teams actually work. Not “write the prompt, then evaluate it”, but a loop in which the evaluation
+            set grows out of the system's own failures and every change has to pass it. Follow one support bot through a
+            single turn of the loop.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="loop-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="loop-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Collect inputs</h3>
+              <p>Gather <strong>real or realistic inputs</strong>: production logs, user interviews, or synthetic examples reviewed by people. Cover the main intents plus edge cases.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Run the system</h3>
+              <p>Run the whole pipeline on every input and keep the outputs, with their traces.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Read outputs, label failures</h3>
+              <p>This is <strong>error analysis</strong>, and nothing replaces it: read the outputs yourself and mark each failure with what went wrong.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Group failures into categories</h3>
+              <p>Count the failure labels. A pile of anecdotes becomes a ranked list of problems.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>Fix the biggest category</h3>
+              <p>Attack the largest bar first, with whatever lever fits it: the <strong>prompt, retrieval, a tool, or the model</strong>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>Add those cases to the eval set</h3>
+              <p>The failures you just fixed become permanent test cases, so they can never quietly come back.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">7</span>Re-run everything, then repeat</h3>
+              <p>Re-run the <em>whole</em> set to catch <strong>regressions</strong>: fixes often break something else. Wire this step into CI so every prompt or model change is gated, then go round again.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout callout--analogy">
+            <span class="callout-label">Analogy · tests for a codebase</span>
+            The eval set is to an AI system what a test suite is to a codebase: every bug you fix becomes a test, and no
+            change merges while the suite is red.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Check yourself</span></div>
+          <ol>
+            <li><strong>What is perplexity, and what is it good for?</strong> 2<sup>cross-entropy in bits</sup>; lower is better. Useful for base models and contamination checks, not for chat quality.</li>
+            <li><strong>What should you reach for before any judge?</strong> Exact evaluation: unit tests, pass@k, exact match, execution accuracy.</li>
+            <li><strong>BLEU or ROUGE: which is precision and which is recall?</strong> BLEU ≈ precision (translation), ROUGE ≈ recall (summaries); semantic similarity handles paraphrase.</li>
+            <li><strong>Name four judge biases and what you do about them.</strong> Position, length, self-preference, inconsistency → mitigate each, and validate the judge against humans.</li>
+            <li><strong>What can an Elo leaderboard not tell you?</strong> Pairwise comparisons + Elo / Bradley–Terry give a ranking, not a “good enough” threshold.</li>
+            <li><strong>What are the four evaluation criteria?</strong> Domain capability, generation (faithfulness, safety), instruction-following, cost/latency.</li>
+            <li><strong>How do you estimate total latency?</strong> TTFT + TPOT × (n − 1). Set cost and latency as constraints; maximise quality inside them.</li>
+            <li><strong>What are the four stages of model selection?</strong> Filter on hard constraints → shortlist with public data → your own eval → monitor.</li>
+            <li><strong>What decides build vs buy?</strong> Privacy, control, cost at volume, quality and time-to-start.</li>
+            <li><strong>What makes an evaluation pipeline trustworthy?</strong> Evaluate components separately, write rubrics, slice results, validate the evaluator, gate changes in CI.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapters 3 and 4.</li>
+          <li>Shannon, “A Mathematical Theory of Communication”, 1948 (entropy).</li>
+          <li>Chen et al., “Evaluating Large Language Models Trained on Code”, 2021 (HumanEval and the unbiased pass@k estimator).</li>
+          <li>Papineni et al., “BLEU: a Method for Automatic Evaluation of Machine Translation”, ACL 2002.</li>
+          <li>Lin, “ROUGE: A Package for Automatic Evaluation of Summaries”, 2004.</li>
+          <li>Zhang et al., “BERTScore: Evaluating Text Generation with BERT”, ICLR 2020.</li>
+          <li>Zheng et al., “Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena”, NeurIPS 2023.</li>
+          <li>Chiang et al., “Chatbot Arena: An Open Platform for Evaluating LLMs by Human Preference”, 2024.</li>
+          <li>Bradley &amp; Terry, “Rank Analysis of Incomplete Block Designs: I. The Method of Paired Comparisons”, <em>Biometrika</em>, 1952; Elo, <em>The Rating of Chessplayers, Past and Present</em>, 1978.</li>
+          <li>Zhou et al., “Instruction-Following Evaluation for Large Language Models” (IFEval), 2023.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

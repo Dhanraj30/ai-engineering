@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Production Architecture &amp; Security · AIE</title>
+    <meta name="description" content="A visual, interactive guide to production GenAI architecture: context, guardrails, router and gateway, caches, agent patterns, monitoring, user feedback and the OWASP Top 10 for LLM applications." />
+    <meta property="og:title" content="Production Architecture &amp; Security" />
+    <meta property="og:description" content="Grow a GenAI system one component at a time, then monitor it, learn from its users and defend it against the OWASP LLM Top 10." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Production Architecture &amp; Security</h1>
+        <p class="hero-sub">Grow a GenAI system one component at a time, then watch it, learn from its users and defend it against the OWASP LLM Top 10.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          Every production GenAI system starts life as three boxes: a user's <strong>query</strong>, a <strong>model</strong>
+          API and a <strong>response</strong>. The craft is in what you add next, and when. Start with the simplest pipeline
+          and add components only when you need them: context, guardrails, a router and gateway, caches, then agent
+          patterns. Monitor everything as you go, and learn from the people using it.
+        </p>
+        <p class="body-text">
+          Each component exists because the simpler system failed in a specific way. The model didn't know your data, so
+          you added <span class="marker">context</span>. It leaked something or said something it shouldn't, so you added
+          <span class="marker">guardrails</span>. It was too slow or too expensive, so you added a
+          <span class="marker">router</span> and <span class="marker">caches</span>. Knowing <em>which failure each box
+          fixes</em> is what turns a list of buzzwords into a design you actually understand.
+        </p>
+
+        <!-- ============ PROGRESSIVE ARCHITECTURE ============ -->
+        <h2 class="body-header"><span class="marker">Grow the architecture one box at a time</span></h2>
+        <p class="body-text">
+          Scroll to build a production GenAI architecture step by step. Every step keeps what came before and adds one
+          layer. New components light up in orange.
+        </p>
+      </div>
+
+      <section class="scrolly" id="arch-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="arch-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">0</span>The simplest app</h3>
+            <p>A user query goes to a model API and the response comes straight back. No retrieval, no checks, no routing. Build this first and let real failures tell you which box to add next.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Enhance the context</h3>
+            <p>Give the model what it needs to answer: <strong>retrieval</strong> (<a href="../rag/">RAG</a>) over your documents, <strong>tools</strong> such as search, SQL and APIs, and <strong>memory</strong>. This is the subject of the <a href="../agents/">agents</a> chapter, and usually the biggest jump in answer quality.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Put in guardrails</h3>
+            <p><strong>Input guardrails</strong> stop sensitive data leaking to third-party APIs and catch prompt injection and out-of-scope or abusive requests. <strong>Output guardrails</strong> catch quality failures (malformed output, hallucinated facts, irrelevant answers) and security failures (toxic content, private data, unsafe tool actions, brand risk).</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2b</span>When a check fails</h3>
+            <p><strong>Retry</strong> (possibly several in parallel to save time), <strong>fall back</strong> to a safer response, or <strong>hand off to a human</strong>: escalate on low confidence, negative sentiment or after N failed turns.</p>
+            <p>Every guardrail adds latency and cost, so each one has to earn its place.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Add a router and a gateway</h3>
+            <p>The <strong>router</strong> classifies each request (intent, difficulty, language) and sends it to the right model or pipeline: a cheap model for easy queries, a strong one for hard ones. The <strong>gateway</strong> is one interface in front of every model provider: authentication, rate limits and quotas, cost tracking, fallbacks, logging and easy model swaps.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Cache to cut latency and cost</h3>
+            <p>An <strong>exact cache</strong> returns a stored output for the same input; a <strong>semantic cache</strong> reuses the answer to a <em>similar</em> past query. A hit skips everything below it and goes straight back to the user. Inside the model call, a <strong>prompt (prefix) cache</strong> reuses computation for repeated prefixes.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Add agent patterns</h3>
+            <p>Loops, multi-step plans and <strong>write actions</strong> such as sending an email or updating records. This is where most of the value, and most of the risk, sits. Put a <strong>human approval</strong> step in front of anything irreversible.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <div class="callout callout--oneline">
+          Context → guardrails → router + gateway → caches → agent patterns. Add each one only when the system needs it.
+        </div>
+
+        <!-- ============ GUARDRAILS ============ -->
+        <h2 class="body-header"><span class="marker">Guardrails on both sides</span></h2>
+        <p class="body-text">
+          Guardrails are checks that sit outside the model. Input guardrails run before your prompt leaves your system;
+          output guardrails run before the answer reaches the user (or a tool).
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Where</th><th>Protects against</th><th>Examples</th></tr></thead>
+            <tbody>
+              <tr><td>Input guardrails</td><td>Leaking sensitive data to third-party APIs; prompt injection; out-of-scope or abusive requests</td><td>PII detection/redaction (mask, then un-mask in the response), injection classifiers, topic filters</td></tr>
+              <tr><td>Output guardrails</td><td>Quality failures: malformed output, hallucinated facts, irrelevant answers. Security failures: toxic content, private data, unsafe tool actions, brand risk</td><td>Schema validation, faithfulness checks, toxicity/PII classifiers, policy checks, SQL/command allow-lists</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          The classic input guardrail is <strong>mask, then un-mask</strong>. Before the prompt goes to a third-party model,
+          personal data is swapped for placeholders and the real values are kept in a vault on your side. The model reasons
+          over <code>[EMAIL_1]</code> without ever seeing the address, and your system puts the real value back into the
+          response. Type your own message below.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div id="pii-demo"></div>
+        <figcaption class="figure-caption">A toy PII guardrail: regexes for emails, phone and card numbers plus a short list of first names (real systems use dedicated detectors such as Presidio). The model reply is illustrative. Switch the guardrail off to see what leaves your network.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          When a guardrail trips you have three moves: <strong>retry</strong> (several in parallel if latency matters),
+          <strong>fall back</strong> to a safer canned response, or <strong>hand off to a human</strong> on low confidence,
+          negative sentiment or after N failed turns. Off-the-shelf options include Llama Guard–style safety classifiers,
+          NeMo Guardrails, Guardrails AI, provider moderation endpoints and custom classifiers.
+        </p>
+        <div class="callout callout--warn">
+          <span class="callout-label">Streaming vs output guardrails</span>
+          Every guardrail adds latency and cost, and streaming makes output guardrails harder: tokens reach the user before
+          the full output can be checked. Check the stream in chunks, or don't stream high-risk outputs at all.
+        </div>
+
+        <!-- ============ ROUTER & GATEWAY ============ -->
+        <h2 class="body-header"><span class="marker">Router and gateway</span></h2>
+        <p class="body-text">
+          They sound alike but answer different questions. The <strong>router</strong> asks <em>"where should this request
+          go?"</em>. It classifies each request by intent, difficulty and language and sends it to a cheap model for easy
+          queries, a strong model for hard ones, a canned answer for out-of-scope requests, or a human for sensitive topics.
+          It is usually a small, fast classifier, so it costs far less than the calls it saves.
+        </p>
+        <p class="body-text">
+          The <strong>gateway</strong> asks <em>"how do we talk to model providers safely?"</em>. It is one unified
+          interface in front of all of them: authentication and access control, rate limiting and quotas, cost tracking per
+          team or feature, fallbacks when a provider fails or is slow, logging, and model swaps without touching application
+          code. Open-source and commercial gateways exist, such as LiteLLM-style proxies.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame" id="router-viz"></div>
+        <div class="viz-controls" id="router-controls"></div>
+        <figcaption class="figure-caption">Click a request to route it. Then take provider A down: the gateway fails over to provider B and the application never notices. Requests and classifications are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · the hospital front desk</span>
+          The router is the triage nurse: a quick look decides whether you see the junior doctor, the specialist, get a
+          leaflet, or go straight to a person who can help. The gateway is the switchboard every call goes through: it checks
+          who you are, keeps the bill, and reroutes you when a line is down.
+        </div>
+
+        <!-- ============ CACHES ============ -->
+        <h2 class="body-header"><span class="marker">Caches: fast, cheap, and risky</span></h2>
+        <p class="body-text">
+          The cheapest model call is the one you never make. An <strong>exact cache</strong> keys on a hash of the
+          normalised prompt: the same input returns the stored output. It is safe but has a low hit rate for free text,
+          because people rarely type the same sentence twice. A <strong>semantic cache</strong> embeds the query and reuses
+          a past answer when a stored query is similar enough:
+        </p>
+        <div class="tex-block">\text{hit} \iff \max_i \; \cos\!\big(\mathbf{e}_{\text{query}},\, \mathbf{e}_i\big) \;\ge\; \tau</div>
+        <p class="body-text">
+          That threshold <span class="tex">\tau</span> is the whole game. Too high and paraphrases miss; too low and two
+          requests that <em>look</em> alike but mean different things collide. Try it: pick a query and slide the threshold.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="cache-queries"></div>
+        <div class="viz-frame" id="cache-viz"></div>
+        <div class="viz-controls" id="cache-controls"></div>
+        <figcaption class="figure-caption">Stored entries, answers and similarity scores are illustrative. Find the threshold where <b>cancel order 124</b> stops matching <b>cancel order 123</b>, then check what happens to the paraphrased password question. Turn off per-user scoping to see a cross-user leak.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Cache</th><th>How</th><th>Watch out for</th></tr></thead>
+            <tbody>
+              <tr><td>Exact cache</td><td>Same input → stored output (key = hash of the normalised prompt)</td><td>Low hit rate for free text; must invalidate when data changes</td></tr>
+              <tr><td>Semantic cache</td><td>Embed the query; if a past query is similar above a threshold, reuse its answer</td><td>False hits ("cancel order 123" ≈ "cancel order 124"); per-user data must never be shared across users</td></tr>
+              <tr><td>Prompt/KV (prefix) cache</td><td>Reuse model computation for repeated prefixes</td><td>Requires stable prompt prefixes</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          The third kind lives inside the model call. A <strong>prompt (prefix) cache</strong> reuses the computed KV cache
+          for a repeated prompt prefix such as a long system prompt or a shared document, so put the static part of the
+          prompt first and the variable part last. The <a href="../inference/">inference chapter</a> covers how it works.
+        </p>
+
+        <!-- ============ MONITORING & OBSERVABILITY ============ -->
+        <h2 class="body-header"><span class="marker">Monitoring vs observability</span></h2>
+        <p class="body-text">
+          <strong>Monitoring tells you something is wrong; observability lets you figure out why from the outside.</strong>
+          A dashboard can show that p95 latency doubled. Only a trace of one slow request shows that the order-lookup tool
+          timed out and was retried. Track five families of metrics:
+        </p>
+        <ul class="list">
+          <li><strong>Quality:</strong> format/parse failure rate, guardrail trigger rates, judge-scored faithfulness and relevance on a sample, refusal rate, task success.</li>
+          <li><strong>User signals:</strong> thumbs up/down, regenerations, edits, abandonment, escalations to humans.</li>
+          <li><strong>Latency:</strong> TTFT, TPOT, total latency, and per step (retrieval, rerank, generation, tools).</li>
+          <li><strong>Cost:</strong> tokens in/out, cost per request, user and feature, cache hit rates.</li>
+          <li><strong>Reliability:</strong> error rates, provider timeouts, rate-limit hits, fallback frequency.</li>
+        </ul>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="obs-controls"></div>
+        <div class="viz-frame" id="obs-viz"></div>
+        <div id="obs-detail"></div>
+        <figcaption class="figure-caption">Top: monitoring, one tile per metric family. Bottom: a trace of one request, each bar a span. Switch to the incident, see which tiles turn red, then click spans to find the cause. Timings and values are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          <strong>Logs and traces.</strong> Log everything needed to reproduce a request: model and version, prompt template
+          version, the full prompt, retrieved chunk IDs, tool calls and results, the output, latency and cost. A
+          <strong>trace</strong> links all steps of one request as <strong>spans</strong> so you can see where it went wrong.
+          Observability tools such as Langfuse, LangSmith, Arize Phoenix or OpenTelemetry-based setups do this.
+        </p>
+        <p class="body-text">
+          <strong>Drift.</strong> Watch for changes in your own system prompt or code, changes in user behaviour (new topics,
+          new languages), and silent changes in a provider's model behind the same API name. Pin model versions and re-run
+          your evals on every upgrade. On the operations side, track <strong>mean time to detection</strong> (MTTD),
+          <strong>mean time to response</strong> (MTTR) and <strong>change failure rate</strong>.
+        </p>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · the smoke alarm and the floor plan</span>
+          Monitoring is the smoke alarm: it tells you something in the building is burning. Observability is the floor plan
+          plus a camera in every room: it tells you which room, and what caught fire first.
+        </div>
+
+        <!-- ============ ORCHESTRATION ============ -->
+        <h2 class="body-header"><span class="marker">Pipeline orchestration</span></h2>
+        <p class="body-text">
+          Something has to wire the boxes together. Orchestrators (LangChain/LangGraph, LlamaIndex, Haystack, provider agent
+          SDKs, or plain code) define the components (models, retrievers, tools, guardrails) and how data flows between them.
+          Choose with care: check integration support, support for branching, parallelism and loops, ease of debugging, and
+          performance overhead.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Many teams start with plain code to understand the moving parts before adopting a framework. Frameworks can hide
+          prompts and extra model calls, and that is exactly what you need to see when something breaks.
+        </div>
+
+        <!-- ============ FEEDBACK ============ -->
+        <h2 class="body-header"><span class="marker">Learning from users</span></h2>
+        <p class="body-text">
+          User feedback is both an evaluation signal and training data: a proprietary advantage competitors can't copy.
+          <strong>Explicit feedback</strong> is what users tell you on purpose: thumbs up/down, star ratings, "was this
+          helpful?", written comments, choosing between two responses. <strong>Implicit</strong> (conversational) feedback is
+          what their behaviour tells you, and it is often richer. Act like a user below and watch the signal log.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div id="feedback-demo"></div>
+        <figcaption class="figure-caption">Each action you take is logged as a signal. The table shows what each implicit signal usually means; the chat and its content are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          <strong>Designing collection.</strong> Ask at natural moments: after a task, at failures, when the model is unsure.
+          Make it low-friction and part of the workflow. Comparative choices ("A or B?") give cleaner signal than ratings, and
+          letting users correct outputs in place turns every fix into a labelled example.
+        </p>
+        <div class="callout callout--warn">
+          <span class="callout-label">Limitations and biases</span>
+          Most users never give feedback; ratings are lenient and noisy; there is position bias when choosing between options
+          and a preference for longer or more flattering answers. Worst of all are <strong>degenerate feedback loops</strong>:
+          optimising for what users click can amplify biases and produce <strong>sycophancy</strong>, a model that tells users
+          what they want to hear.
+        </div>
+      </div>
+
+      <!-- ============ SECURITY (dark) ============ -->
+      <section class="section-dark" id="security">
+        <div class="prose">
+          <h2 class="body-header">Security: the OWASP Top 10 for LLM applications</h2>
+          <p class="body-text">
+            Every box you added is also an attack surface. The <strong>OWASP GenAI Security Project</strong> maintains a
+            community list of the ten most critical risks for LLM applications (v2025). Learn the list and one mitigation for
+            each. Click a risk to see where it enters the architecture and how to defend it.
+          </p>
+        </div>
+        <figure class="figure figure--wide">
+          <div id="owasp"></div>
+          <figcaption class="figure-caption">The attack-surface map is a simplified version of the architecture above. Highlighted boxes show where each risk gets in.</figcaption>
+        </figure>
+        <div class="prose">
+          <p class="body-text">
+            Notice how many mitigations live <em>outside</em> the model: least privilege, approvals, access-controlled
+            retrieval, escaping and sandboxing output, rate limits and budgets. You cannot prompt your way to security. The
+            architecture has to enforce it. OWASP also publishes a separate list focused on agentic applications; for
+            autonomous agents, apply both.
+          </p>
+          <div class="callout callout--tip">
+            <span class="callout-label">Two rules that cover a lot</span>
+            Treat model output as untrusted input (validate, escape, sandbox before it reaches a browser, shell or database).
+            And never put secrets in a prompt: enforce rules in code, outside the model, where an injection can't talk its way
+            past them.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ TOOLBOX ============ -->
+        <h2 class="body-header"><span class="marker">The LLMOps toolbox</span></h2>
+        <p class="body-text">
+          Every box in the architecture has a family of tools behind it. One example per category is enough to get
+          started; what matters more is knowing why the category exists.
+        </p>
+        <div class="table-wrap">
+          <table class="table toolbox">
+            <thead><tr><th>Category</th><th>Examples</th></tr></thead>
+            <tbody>
+              <tr><td>Model APIs</td><td>OpenAI, Anthropic, Google Gemini, Mistral, Cohere, AWS Bedrock, Azure, Vertex AI</td></tr>
+              <tr><td>Open-weight models</td><td>Llama, Mistral, Qwen, DeepSeek, Gemma families</td></tr>
+              <tr><td>Orchestration / agents</td><td>LangChain + LangGraph, LlamaIndex, Haystack, DSPy, provider agent SDKs, CrewAI</td></tr>
+              <tr><td>Vector stores / search</td><td>pgvector, Pinecone, Weaviate, Qdrant, Milvus, Chroma, Elasticsearch/OpenSearch</td></tr>
+              <tr><td>Embeddings &amp; rerankers</td><td>Provider embedding APIs, sentence-transformers / BGE / E5-family, Cohere-style rerankers, cross-encoders</td></tr>
+              <tr><td>Evaluation</td><td>RAGAS, DeepEval, promptfoo, OpenAI Evals-style harnesses, custom pytest suites</td></tr>
+              <tr><td>Observability</td><td>Langfuse, LangSmith, Arize Phoenix, Helicone, OpenTelemetry</td></tr>
+              <tr><td>Serving</td><td>vLLM, SGLang, TensorRT-LLM, TGI, Ollama, llama.cpp</td></tr>
+              <tr><td>Finetuning</td><td>Hugging Face Transformers + PEFT + TRL, Unsloth, Axolotl, provider finetuning APIs</td></tr>
+              <tr><td>Guardrails</td><td>Llama Guard–style classifiers, NeMo Guardrails, Guardrails AI, Presidio (PII)</td></tr>
+              <tr><td>App layer</td><td>FastAPI, Next.js/React, Streamlit/Gradio for prototypes, Docker, Kubernetes</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Tools change fast. Knowing why each category exists and what it trades off outlasts knowing any one vendor.
+        </div>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          A user reports that your assistant answered a question about <em>their</em> order with details from someone
+          else's. Which box in the architecture would you inspect first, and which OWASP risk is this?
+          <details class="check-answer"><summary>Show a hint</summary>The semantic cache (a false hit, or per-user data
+          shared across users) and LLM02, Sensitive Information Disclosure. Retrieval without per-user access control
+          (LLM08) is the other suspect.</details>
+        </div>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Re-read the night before</span></div>
+          <ol>
+            <li>Progressive architecture: context → guardrails → router + gateway → caches → agent patterns.</li>
+            <li>Input guardrails (PII, injection, scope) and output guardrails (format, faithfulness, toxicity, unsafe actions); streaming complicates output checks.</li>
+            <li>Router = pick the model/pipeline; gateway = unified access, auth, rate limits, cost, fallbacks.</li>
+            <li>Exact vs semantic vs prompt caching; semantic caches risk false hits and cross-user leaks.</li>
+            <li>Observe quality, user signals, latency, cost, reliability; log enough to replay any request; watch for provider model drift.</li>
+            <li>Implicit feedback (edits, regenerations, early stops) is often richer than thumbs; beware sycophancy loops.</li>
+            <li>OWASP LLM Top 10 (2025): injection, sensitive info disclosure, supply chain, poisoning, improper output handling, excessive agency, system prompt leakage, vector/embedding weaknesses, misinformation, unbounded consumption.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 10, "AI Engineering Architecture and User Feedback".</li>
+          <li>OWASP GenAI Security Project, "OWASP Top 10 for LLM Applications", version 2025.</li>
+          <li>Kwon et al., "Efficient Memory Management for Large Language Model Serving with PagedAttention" (vLLM, prefix sharing), 2023.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

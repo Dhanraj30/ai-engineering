@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-26}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<path d="M140 250 H660" class="s flow" fill="none" stroke-dasharray="14 12"/>
+     <rect x="50" y="200" width="110" height="100" fill="#fff" class="s"/><text x="105" y="258" font-size="20" text-anchor="middle">USER</text><rect x="200" y="200" width="110" height="100" fill="#ffad97" class="s"/><text x="255" y="258" font-size="20" text-anchor="middle">GUARD</text><rect x="350" y="200" width="110" height="100" fill="#f46ebb" class="s"/><text x="405" y="258" font-size="20" text-anchor="middle">ROUTER</text><rect x="500" y="200" width="110" height="100" fill="#ffdf50" class="s"/><text x="555" y="258" font-size="20" text-anchor="middle">MODEL</text><rect x="650" y="200" width="110" height="100" fill="#ffad97" class="s"/><text x="705" y="258" font-size="20" text-anchor="middle">GUARD</text>
+     <rect x="340" y="90" width="150" height="70" fill="#7ce8f4" class="s"/><text x="415" y="133" font-size="20" text-anchor="middle">CACHE</text>
+     <rect x="340" y="340" width="150" height="70" fill="#fbd8bf" class="s"/><text x="415" y="383" font-size="20" text-anchor="middle">RAG</text>
+     <path d="M415 160V200M415 300V340" class="s"/>
+</svg>

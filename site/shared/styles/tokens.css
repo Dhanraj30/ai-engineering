@@ -1,0 +1,71 @@
+/* Design tokens. Every page imports this first. */
+:root {
+  /* Type. Archivo (heavy display) + Public Sans (text) + JetBrains Mono. */
+  --font-heavy: "Archivo", "Arial Black", system-ui, sans-serif;
+  --font-main: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Ink + neutrals */
+  --ink: #232f3e;
+  --ink-dark: #161e2d;
+  --stone: #d4dada;
+  --paper: #f1f3f3;
+  --white: #ffffff;
+
+  /* Accents */
+  --orange: #ff9900;
+  --coral: #fc6a49;
+  --peach: #fbd8bf;
+  --salmon: #ffad97;
+  --magenta: #f46ebb;
+  --pink: #ffa4d1;
+  --banana: #ffdf50;
+  --red: #ff5053;
+  --rose: #df2a5d;
+  --violet: #7c5aed;
+  --galaxy: #330066;
+  --navy: #003181;
+  --sky: #2074d5;
+  --aqua: #007faa;
+  --sea: #005276;
+  --cyan: #7ce8f4;
+  --mint: #38ef7d;
+  --mist: #9ffcea;
+
+  /* Roles used across visualisations: input -> hidden -> output */
+  --node-in: var(--peach);
+  --node-hidden: var(--magenta);
+  --node-out: var(--banana);
+  --good: #1f9d55;
+  --bad: var(--red);
+
+  /* Layout */
+  --max-width: 800px;
+  --wide-width: 1200px;
+  --size-default: 1.0625rem;
+  --viz-height: 80vh;
+  --max-viz-height: 600px;
+  --nav-height: 56px;
+
+  /* Surfaces */
+  --bg-article: radial-gradient(ellipse at center, #ffffff 0%, #e5f7ff 100%);
+  --grid-paper: conic-gradient(from 90deg at 1px 1px, #0000 90deg, rgba(0, 0, 0, 0.05) 0) 0 0 / 20px 20px;
+  --grid-paper-dark: conic-gradient(from 90deg at 1px 1px, var(--ink-dark) 90deg, #f1f3f31b 0) 0 0 / 20px 20px;
+
+  /* Motion */
+  --t-fast: 0.15s;
+  --t-med: 0.45s;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Z */
+  --z-top: 100;
+  --z-overlay: 1000;
+}
+
+@media (max-width: 950px) {
+  :root {
+    --viz-height: 60vh;
+    --max-viz-height: 475px;
+    --size-default: 1rem;
+  }
+}

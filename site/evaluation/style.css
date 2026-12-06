@@ -1,0 +1,111 @@
+/* Page-specific styles for "Evaluating AI Systems". */
+
+/* ---------- Reference-based similarity (HTML + SVG bars) ---------- */
+.sim {
+  padding: 1.1rem 1.4rem 0.6rem;
+}
+
+.sim-q {
+  margin: 0 0 0.9rem;
+  font-family: var(--font-main);
+  font-size: 1.05rem;
+}
+
+.sim-q b {
+  display: inline-block;
+  margin-right: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  font-family: var(--font-heavy);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sim-row {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 0.55rem;
+}
+
+.sim-tag {
+  justify-self: start;
+  padding: 0.2rem 0.5rem;
+  border: 2px solid var(--ink);
+  background: var(--peach);
+  font-family: var(--font-heavy);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sim-tag--cand {
+  background: var(--banana);
+}
+
+.sim-ref,
+.sim-cand {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  font-family: var(--font-main);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.sim-cand {
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.sim-ref mark,
+.sim-cand mark {
+  padding: 0 0.1em;
+  background: rgba(124, 232, 244, 0.55);
+  color: inherit;
+}
+
+.sim-verdict {
+  min-width: 7.5rem;
+  padding: 0.3rem 0.55rem;
+  border: 2px solid var(--ink);
+  font-family: var(--font-heavy);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.sim-verdict.is-ok {
+  background: var(--mint);
+}
+
+.sim-verdict.is-bad {
+  background: var(--salmon);
+}
+
+.sim-bars svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 700px) {
+  .sim {
+    padding: 0.8rem 0.8rem 0.4rem;
+  }
+
+  .sim-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.35rem;
+  }
+
+  .sim-verdict {
+    justify-self: start;
+  }
+}

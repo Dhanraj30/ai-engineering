@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Retrieval-Augmented Generation · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of retrieval-augmented generation: indexing and query pipelines, chunking, embeddings, hybrid search with reciprocal rank fusion, reranking, ANN indexes and RAG evaluation." />
+    <meta property="og:title" content="Retrieval-Augmented Generation" />
+    <meta property="og:description" content="An open-book exam for models: chunking, embeddings, hybrid search with reciprocal rank fusion, reranking, and how to evaluate the whole pipeline." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Retrieval-Augmented Generation</h1>
+        <p class="hero-sub">An open-book exam for models. How RAG finds the right pages in your data at query time, and how to tell when it finds the wrong ones.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          A model only knows what was in its training data. Ask it about last week's policy change or a page on your
+          company wiki and it can only guess. <strong>Retrieval-augmented generation (RAG)</strong> fetches relevant
+          information at query time and puts it in the prompt, so the model answers from your up-to-date data instead of
+          only its training memory.
+        </p>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · the open-book exam</span>
+          The model is a smart student. The retriever is the student quickly finding the right pages in the textbook
+          before answering. A brilliant student handed the wrong pages still writes a wrong answer, which is why most of
+          this page is about finding the right pages.
+        </div>
+
+        <!-- ============ WHY ============ -->
+        <h2 class="body-header"><span class="marker">Why retrieve at all?</span></h2>
+        <ul class="list">
+          <li><strong>Freshness.</strong> Knowledge updates by re-indexing, not retraining.</li>
+          <li><strong>Private data.</strong> Answer from internal documents the model never saw.</li>
+          <li><strong>Fewer hallucinations.</strong> Answers are grounded in retrieved text and can cite their sources.</li>
+          <li><strong>Cost and latency.</strong> Far cheaper than stuffing every document into a long context on every call.</li>
+          <li><strong>Access control.</strong> You can filter what each user is allowed to retrieve.</li>
+        </ul>
+        <p class="body-text">
+          Doesn't a million-token context window make this obsolete? No. Long prompts cost more, are slower, and models use
+          very long contexts imperfectly: a fact buried in the middle of a huge prompt is easy to miss. The common pattern
+          is <span class="marker">both</span>: retrieve a focused set of documents, then give them a generous context.
+        </p>
+
+        <!-- ============ PIPELINES ============ -->
+        <h2 class="body-header"><span class="marker">Two pipelines that meet at an index</span></h2>
+        <p class="body-text">
+          A RAG system is two pipelines. The <strong>indexing pipeline</strong> runs offline and turns your documents into
+          searchable chunks. The <strong>query pipeline</strong> runs online, on every request: it finds the best chunks
+          for this question and hands them to the model. Scroll to follow a handful of HR documents through both.
+        </p>
+      </div>
+
+      <section class="scrolly" id="pipeline-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="pipeline-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Load and parse</h3>
+            <p>Documents arrive from everywhere: PDFs, HTML pages, Confluence, tickets, database rows. A parser pulls out the text, tables and headings, with OCR for scanned pages. Look at the parser's output early: a table flattened into gibberish can never be retrieved correctly.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Clean</h3>
+            <p>Strip boilerplate such as navigation bars and footers, fix broken encoding, and deduplicate. Every junk line that survives becomes a chunk competing with the real content.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Chunk</h3>
+            <p>Split each document into retrievable pieces. Chunk size is one of the most consequential choices in the whole system, so there is a playground for it further down.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Embed</h3>
+            <p>Each chunk goes through an <strong>embedding model</strong> and becomes a vector: chunks with similar meaning land close together. You can also (or instead) build a <strong>keyword index</strong> that maps each term to the chunks containing it.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Store with metadata</h3>
+            <p>Vectors, the original text and <strong>metadata</strong> (source, date, author, section, permissions) go into a vector database or search index. The metadata is what later lets you filter by tenant, permission or date.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Rewrite the query</h3>
+            <p>Online now. Mid-conversation, a user asks <code>what about his salary?</code>. On its own that is unsearchable. An optional rewrite step uses the conversation history to make it standalone, <code>What is John Smith's salary?</code>, and can expand acronyms too.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Retrieve top-k, with filters</h3>
+            <p>Search for the top-k candidate chunks (dense, sparse or hybrid) and apply <strong>metadata filters</strong> in the same query: tenant, permissions, date. The 2023 salary record is out of date, and the payroll ticket is restricted to a group this user is not in, so neither can become a candidate.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">8</span>Rerank</h3>
+            <p>A stronger, slower model rescores each candidate against the query and keeps only the best few. Here it notices that "Jane Smith" is the wrong person, and that the actual salary record beats a generic salary-band page.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">9</span>Construct the prompt</h3>
+            <p>Instructions, then the retrieved chunks <strong>each with its ID</strong>, then the question. The IDs are what make citations possible.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">10</span>Generate, with citations</h3>
+            <p>The model answers and cites the chunks it used, so a reader (or an eval) can check every claim. If the evidence is insufficient, it should say so instead of guessing.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text figure-note">All names, figures and documents in this walkthrough are illustrative.</p>
+
+        <!-- ============ CHUNKING ============ -->
+        <h2 class="body-header"><span class="marker">Chunking: what is one retrievable piece?</span></h2>
+        <p class="body-text">
+          You never retrieve a whole document, you retrieve <strong>chunks</strong>. Chunk size is a trade-off. Small
+          chunks give precise matches but can miss the surrounding context, and there are more of them to store. Large
+          chunks carry more context but their embeddings get diluted (one vector has to summarise several ideas) and they
+          waste tokens in the prompt. A typical starting point is <span class="marker">about 200–800 tokens with some
+          overlap</span>, then tune with retrieval evals.
+        </p>
+        <p class="body-text">
+          Try it on a short (fictional) annual report. <strong>Fixed-size</strong> chunking splits every N tokens;
+          <strong>recursive</strong> chunking splits by sections, then paragraphs, then sentences, until each piece is
+          under the limit. Watch the "cut mid-sentence" count.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="chunk-controls"></div>
+        <div class="viz-frame" id="chunk-viz"></div>
+        <figcaption class="figure-caption">Drag the sliders and switch strategy. Each colour is one chunk; striped words sit in the overlap and are stored twice. Click any chunk to see exactly what gets embedded, then switch <b>contextual headers</b> on. Sizes are scaled down to fit a short sample (one word ≈ one token here).</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Switch to <strong>recursive</strong>, drag the chunk size down to about 12 and click the chunk that starts
+          <em>"It grew 3% year over year"</em>. On its own, "it" could be anything: a search for subscription revenue
+          growth may never find it. <strong>Contextual chunk headers</strong> (also called contextual
+          retrieval) prepend a short description of where the chunk comes from, such as <em>"From the 2025 Acme annual
+          report, section Revenue:"</em>, before embedding and indexing. Anthropic reported large reductions in retrieval
+          failures from this technique, especially combined with BM25 and reranking.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Strategy</th><th>How</th><th>Trade-off</th></tr></thead>
+            <tbody>
+              <tr><td>Fixed-size, with overlap (e.g. 10–20%)</td><td>Split every N tokens or characters</td><td>Simple; may cut sentences or ideas in half</td></tr>
+              <tr><td>Recursive / structural</td><td>Split by sections → paragraphs → sentences until under the limit</td><td>Respects document structure; the most common default</td></tr>
+              <tr><td>Semantic</td><td>Split where embedding similarity between neighbouring sentences drops</td><td>Coherent chunks; more compute</td></tr>
+              <tr><td>Document-specific</td><td>Markdown headers, code functions, table rows, slides</td><td>Best quality for that type; more engineering</td></tr>
+              <tr><td>Parent–child / small-to-big</td><td>Retrieve small, precise chunks but feed the larger parent section to the LLM</td><td>Precise retrieval and enough context</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============ DENSE ============ -->
+        <h2 class="body-header"><span class="marker">Dense retrieval: search by meaning</span></h2>
+        <p class="body-text">
+          <strong>Embedding-based</strong> (dense, semantic) retrieval embeds the query and every chunk with the
+          <em>same</em> model and returns the nearest neighbours by <strong>cosine similarity</strong>, the cosine of the
+          angle between two vectors:
+        </p>
+        <div class="tex-block">\cos(\mathbf{q}, \mathbf{d}) = \frac{\mathbf{q} \cdot \mathbf{d}}{\lVert \mathbf{q} \rVert \, \lVert \mathbf{d} \rVert}</div>
+        <p class="body-text">
+          Real embeddings have hundreds or thousands of dimensions. In two dimensions you can see the idea: cosine compares
+          <em>direction</em> from the origin, not distance, so everything along the same ray scores the same.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="embed-controls"></div>
+        <div class="viz-frame" id="embed-viz"></div>
+        <figcaption class="figure-caption">Drag the orange query (or click anywhere in the space) and change <b>k</b>. The shaded wedge spans the top-k directions. Try the <b>ERR-4012</b> preset: the embedding puts ERR-4013 first, because two error codes that differ by one digit mean almost the same thing to it. Illustrative 2-D layout of a support knowledge base.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Dense retrieval is great at meaning and paraphrase. It is weak at exact identifiers, rare jargon and numbers.
+          Notice also how the query and chunks were embedded <em>separately</em>: this is a <strong>bi-encoder</strong>,
+          and it is what makes dense search fast, because every chunk vector can be computed once at indexing time.
+        </p>
+
+        <!-- ============ SPARSE + HYBRID ============ -->
+        <h2 class="body-header"><span class="marker">Keywords, meaning, or both</span></h2>
+        <p class="body-text">
+          The older family is <strong>term-based</strong> (sparse, lexical) retrieval. <strong>TF-IDF</strong> says a term
+          matters more if it is frequent in this document (TF) but rare across documents (IDF). <strong>BM25</strong>
+          improves on it with term-frequency saturation (the tenth mention of a word adds less than the first) and
+          document-length normalisation. It runs on an inverted index (Elasticsearch, OpenSearch), is fast, and is a strong
+          baseline. It is great at exact terms (product codes, names, error messages, IDs) and weak at synonyms and
+          paraphrases.
+        </p>
+        <p class="body-text">
+          The two fail in opposite places, so <strong>hybrid retrieval</strong> runs both in parallel and merges the
+          results. But BM25 scores and cosine similarities live on different scales, so you cannot just add them.
+          <strong>Reciprocal Rank Fusion (RRF)</strong> ignores the scores and merges by <em>rank</em>:
+        </p>
+        <div class="tex-block">\text{RRF}(d) = \sum_{r \,\in\, \text{retrievers}} \frac{1}{k + \text{rank}_r(d)} \qquad (k \approx 60)</div>
+        <p class="body-text">
+          A document ranked first by one retriever earns <span class="tex">1/61</span>; a document that both retrievers
+          rank well earns two such terms and floats to the top. The constant <span class="tex">k</span> damps the gap
+          between rank 1 and rank 2, so no single retriever can dominate.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="hybrid-controls"></div>
+        <div class="viz-frame" id="hybrid-viz"></div>
+        <div class="viz-controls" id="hybrid-actions"></div>
+        <figcaption class="figure-caption">Pick a query, then fuse. BM25 scores are computed live on nine help-centre snippets (hover a card to read it); the dense similarities are illustrative. The <b>✓</b> marks the document that actually answers the query. Lower <b>k</b> to let top ranks dominate.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">The strong default</span>
+          BM25 for exact terms, dense retrieval for meaning, RRF to merge them, and a reranker on top. If a user reports
+          that searching for an exact code or name finds nothing, the fix is usually to add BM25 and go hybrid.
+        </div>
+
+        <!-- ============ RERANK ============ -->
+        <h2 class="body-header"><span class="marker">Reranking: retrieve 50, keep 5</span></h2>
+        <p class="body-text">
+          A bi-encoder is fast because the query and the document never meet: each is squeezed into a vector on its own.
+          A <strong>cross-encoder</strong> reads the query and the document <em>together</em> and outputs one relevance
+          score. It is far more accurate and far too slow to run over a whole corpus, so it runs only over the shortlist.
+          Late-interaction models (ColBERT-style) sit in between: they keep one vector per token and compare them at query
+          time.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-frame" id="rerank-viz"></div>
+        <div class="viz-controls" id="rerank-controls"></div>
+        <figcaption class="figure-caption">The chunk that answers the question (orange) came back <b>15th</b> from the bi-encoder. Only the top 5 fit in the prompt. Compare what reaches the model with and without a cross-encoder rerank. Scores are illustrative.</figcaption>
+      </figure>
+      <div class="prose">
+        <p class="body-text">
+          The same idea extends to an LLM as the reranker. Either way, reranking is the usual cure for the "relevant chunk
+          is ranked 15th" problem, and it costs latency, so it is also the first place to look when a RAG system is slow.
+        </p>
+      </div>
+
+      <!-- ============ ANN (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">How vector databases search millions of vectors</h2>
+          <p class="body-text">
+            Comparing the query against every stored vector is exact, and too slow at millions of vectors. Vector databases
+            use <strong>approximate nearest neighbour (ANN)</strong> indexes instead: trade a little recall for a lot of speed. Here are the four you should be able to explain.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="ann-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="ann-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Exact search: compare everything</h3>
+              <p>Brute force compares the query (star) with every vector. Here that is 70 comparisons. With millions of chunks and many queries per second, it is too slow.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>HNSW: a layered small-world graph</h3>
+              <p><strong>Hierarchical Navigable Small World</strong> builds a graph where each vector links to its near neighbours, then stacks sparser copies on top: every node is on the bottom layer, a few are promoted to the layers above. Upper layers are motorways; the bottom layer is local streets.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>HNSW search: coarse to fine</h3>
+              <p>Enter at the top. Greedily hop to whichever neighbour is closest to the query until no neighbour is closer, then drop a layer and repeat. A handful of hops reaches the nearest vector. Fast and high-recall, but the graph is memory-hungry. It is the very common default.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>IVF: search only the closest clusters</h3>
+              <p>An <strong>inverted file</strong> index clusters the vectors with k-means. At query time it finds the nearest cluster centres and searches only inside those clusters. Probe more clusters for more recall at more cost.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>PQ: compress the vectors</h3>
+              <p><strong>Product quantization</strong> splits each vector into sub-vectors and replaces each with the ID of its nearest centroid from a small codebook. A long vector of floats becomes a few bytes, which saves memory at the cost of a slight accuracy loss. It is often combined with IVF.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>LSH: hash similar vectors together</h3>
+              <p><strong>Locality-sensitive hashing</strong> cuts the space with random hyperplanes. Each vector's hash records which side of each cut it falls on, so similar vectors tend to share a bucket, and search only looks in the query's bucket.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">7</span>Choosing a store</h3>
+              <p>pgvector (Postgres), Pinecone, Weaviate, Qdrant, Milvus, Chroma, Elasticsearch/OpenSearch, and libraries such as FAISS. Choose on scale, filtering needs, hybrid-search support, operational burden and cost.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Index</th><th>Idea in one line</th></tr></thead>
+              <tbody>
+                <tr><td>HNSW</td><td>Multi-layer "small-world" graph; hop from coarse to fine neighbours. Fast, high recall, memory-hungry. Very common default.</td></tr>
+                <tr><td>IVF</td><td>Cluster vectors (k-means); search only the closest clusters.</td></tr>
+                <tr><td>PQ</td><td>Compress vectors into short codes to save memory; slight accuracy loss.</td></tr>
+                <tr><td>LSH</td><td>Hash similar vectors into the same buckets.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout callout--analogy">
+            <span class="callout-label">Analogy · finding a house</span>
+            HNSW is driving: motorway to the right region, main roads to the neighbourhood, then side streets to the door.
+            IVF is a postcode: go straight to the one or two postcodes nearest the address and knock on every door there.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ TOOLBOX ============ -->
+        <h2 class="body-header"><span class="marker">The retrieval optimisation toolbox</span></h2>
+        <p class="body-text">
+          When retrieval underperforms, match the symptom to the technique. Two worth knowing by name:
+          <strong>HyDE</strong> embeds a <em>hypothetical answer</em> instead of the question (answers look more like
+          documents than questions do), and <strong>MMR</strong> (maximal marginal relevance) picks results that are both
+          relevant and different from each other.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Problem</th><th>Technique</th></tr></thead>
+            <tbody>
+              <tr><td>Follow-up questions lack context</td><td>Query rewriting using the conversation history</td></tr>
+              <tr><td>Short or vague queries miss documents</td><td>Query expansion, multi-query (generate several phrasings), HyDE</td></tr>
+              <tr><td>Complex questions need several facts</td><td>Query decomposition into sub-questions; retrieve for each</td></tr>
+              <tr><td>The relevant chunk is ranked 15th</td><td>Reranking with a cross-encoder or LLM; retrieve 50, keep 5</td></tr>
+              <tr><td>Chunks lack context</td><td>Contextual headers, parent–child retrieval</td></tr>
+              <tr><td>Wrong tenant or an old version retrieved</td><td>Metadata filtering (permissions, date, product version)</td></tr>
+              <tr><td>Near-duplicate chunks fill the context</td><td>Deduplicate; MMR for diversity</td></tr>
+              <tr><td>Exact codes or names not found</td><td>Add BM25 → hybrid search</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ============ EVAL ============ -->
+        <h2 class="body-header"><span class="marker">Evaluating RAG</span></h2>
+        <p class="body-text">
+          Evaluate <strong>retrieval</strong> and <strong>generation</strong> separately: they fail independently. A
+          perfect generator cannot answer from the wrong chunks, and perfect chunks do not stop a model from ignoring them.
+          Retrieval metrics need queries labelled with their relevant chunks:
+        </p>
+        <ul class="list">
+          <li><strong>Context recall / Recall@k:</strong> of all the relevant chunks, how many are in the top k?</li>
+          <li><strong>Context precision / Precision@k:</strong> of the k retrieved chunks, how many are relevant?</li>
+          <li><strong>MRR</strong> (mean reciprocal rank): how high is the <em>first</em> relevant result? Average <span class="tex">1/\text{rank}</span> over queries.</li>
+          <li><strong>NDCG:</strong> rank-aware quality that also handles graded relevance (very relevant vs somewhat relevant).</li>
+        </ul>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <div class="viz-controls" id="metrics-controls"></div>
+        <div class="viz-frame" id="metrics-viz"></div>
+        <figcaption class="figure-caption">Click a row to mark it relevant or not, and move <b>k</b>. One relevant chunk was never retrieved at all, which caps recall below 100% at every k. NDCG here uses binary relevance. Illustrative results for one query.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Notice the tension: raising k helps recall and usually hurts precision, and the prompt pays for every extra
+          chunk. Generation metrics are usually scored with an LLM judge; frameworks such as RAGAS, DeepEval and TruLens
+          implement versions of them.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Generation metric</th><th>The question it asks</th></tr></thead>
+            <tbody>
+              <tr><td>Faithfulness / groundedness</td><td>Is every claim supported by the retrieved context?</td></tr>
+              <tr><td>Answer relevance</td><td>Does the answer address the question?</td></tr>
+              <tr><td>Answer correctness</td><td>Does it match a reference answer?</td></tr>
+              <tr><td>Citation accuracy</td><td>Do the citations actually support the sentences they are attached to?</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          <strong>Building the eval set.</strong> Sample real user questions. For each, label the relevant documents and
+          write a reference answer. To bootstrap, have an LLM synthesise question–answer pairs from your documents, then
+          have humans review a sample.
+        </p>
+
+        <!-- ============ FAILURES ============ -->
+        <h2 class="body-header"><span class="marker">When RAG goes wrong</span></h2>
+        <p class="body-text">
+          Because retrieval and generation fail independently, the fastest way to debug a RAG system is to ask where in
+          the pipeline a symptom comes from. <strong>Check yourself:</strong> before you click, guess which stage each
+          symptom points to.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-frame" id="fail-viz"></div>
+        <figcaption class="figure-caption">Common RAG failures, their likely causes and fixes. The red stages are where to look first.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">Debug from the logs</span>
+          For every request, log the query, the retrieved chunk IDs and scores, the final prompt and the answer. With that
+          you can tell a retrieval miss from a generation failure in seconds; without it you are guessing.
+        </div>
+
+        <!-- ============ BEYOND TEXT ============ -->
+        <h2 class="body-header"><span class="marker">RAG beyond plain text</span></h2>
+        <ul class="list">
+          <li><strong>Multimodal RAG</strong> retrieves images, slides and diagrams, using multimodal embeddings or captions generated by a vision model.</li>
+          <li><strong>Tabular and structured data</strong> use text-to-SQL: the model writes a SQL query against a known schema, the system executes it (read-only, with limits), and the model explains the result. With many tables, retrieve the relevant table schemas first.</li>
+          <li><strong>Knowledge graphs / GraphRAG</strong> extract entities and relationships. Useful for multi-hop questions ("which suppliers of our top customer were affected?") and for global summaries over a corpus.</li>
+          <li><strong>Agentic RAG</strong> lets the model decide whether, what and where to retrieve, possibly iterating: search, read, search again. More powerful, less predictable, more expensive.</li>
+        </ul>
+
+        <!-- ============ PRODUCTION ============ -->
+        <h2 class="body-header"><span class="marker">Production concerns</span></h2>
+        <ul class="list">
+          <li><strong>Freshness:</strong> incremental re-indexing, change-data-capture from source systems, timestamps in the metadata.</li>
+          <li><strong>Permissions:</strong> enforce document-level ACLs at retrieval time by filtering on the user's groups. Never rely on the LLM to hide things.</li>
+          <li><strong>PII and secrets:</strong> redact or exclude them at ingestion.</li>
+          <li><strong>Cost:</strong> embeddings are cheap, but re-embedding everything when you change embedding model is not. Version your index.</li>
+          <li><strong>Observability:</strong> log the query, retrieved chunk IDs and scores, final prompt and answer for every request. This is what makes debugging possible.</li>
+        </ul>
+        <div class="callout callout--oneline">
+          If the retriever can return it, assume the model can repeat it. Access control belongs in the retrieval query.
+        </div>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Re-read the night before</span></div>
+          <ol>
+            <li>Indexing: load → parse → clean → chunk → embed → store with metadata. Query: rewrite → retrieve (+ filters) → rerank → prompt → answer with citations.</li>
+            <li>BM25 = exact terms; dense = meaning; hybrid + RRF + reranker is the strong default. <span class="tex">\text{RRF}(d)=\sum 1/(k+\text{rank})</span>, <span class="tex">k\approx 60</span>.</li>
+            <li>HNSW is the common ANN index; IVF and PQ trade accuracy for speed and memory.</li>
+            <li>Chunk size is a trade-off (start around 200–800 tokens with overlap); contextual headers and parent–child retrieval help.</li>
+            <li>Evaluate retrieval (recall@k, precision@k, MRR, NDCG) and generation (faithfulness, relevance, correctness) separately.</li>
+            <li>Enforce ACLs at retrieval; log retrieved IDs for debugging.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 6.</li>
+          <li>Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", 2020.</li>
+          <li>Robertson &amp; Zaragoza, "The Probabilistic Relevance Framework: BM25 and Beyond", 2009.</li>
+          <li>Cormack, Clarke &amp; Büttcher, "Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods", 2009.</li>
+          <li>Malkov &amp; Yashunin, "Efficient and robust approximate nearest neighbor search using Hierarchical Navigable Small World graphs", 2016.</li>
+          <li>Jégou, Douze &amp; Schmid, "Product Quantization for Nearest Neighbor Search", 2011.</li>
+          <li>Khattab &amp; Zaharia, "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT", 2020.</li>
+          <li>Gao et al., "Precise Zero-Shot Dense Retrieval without Relevance Labels" (HyDE), 2022.</li>
+          <li>Anthropic, "Introducing Contextual Retrieval", 2024.</li>
+          <li>Es et al., "RAGAS: Automated Evaluation of Retrieval Augmented Generation", 2023.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

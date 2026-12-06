@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.orbit{transform-origin:400px 260px;animation:spin 4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<circle cx="400" cy="260" r="165" fill="none" class="s" stroke-dasharray="16 12"/>
+     <g class="orbit"><circle cx="400" cy="95" r="16" fill="#df2a5d" class="t"/></g>
+     <rect x="305" y="56" width="190" height="68" rx="6" fill="#fbd8bf" class="s"/><text class="lab" x="400" y="98" text-anchor="middle">THINK</text><rect x="505" y="296" width="190" height="68" rx="6" fill="#f46ebb" class="s"/><text class="lab" x="600" y="338" text-anchor="middle">ACT</text><rect x="105" y="296" width="190" height="68" rx="6" fill="#ffdf50" class="s"/><text class="lab" x="200" y="338" text-anchor="middle">OBSERVE</text>
+     <text x="400" y="272" font-size="26" text-anchor="middle">TOOLS</text>
+</svg>

@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Finetuning &amp; Dataset Engineering · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of finetuning and dataset engineering: when to finetune, memory maths, number formats, quantisation, LoRA, QLoRA, model merging and data quality." />
+    <meta property="og:title" content="Finetuning &amp; Dataset Engineering" />
+    <meta property="og:description" content="RAG is for facts, finetuning is for form. Memory maths, LoRA's low-rank trick, quantisation, model merging and the data quality that caps every finetune." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Finetuning &amp; Dataset Engineering</h1>
+        <p class="hero-sub">RAG is for facts, finetuning is for form. The memory maths, LoRA's low-rank trick, quantisation, model merging, and the data quality that caps every finetune.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          Finetuning continues training a pre-trained model on <strong>your</strong> data to change how it behaves: its
+          format, its style, a domain skill, or its efficiency. It does that by updating some or all of the model's
+          weights, which makes it slower and more expensive to change than a prompt, and harder to undo.
+        </p>
+        <p class="body-text">
+          Before you reach for it, learn one line by heart. It settles most "should we finetune?" debates before they start.
+        </p>
+        <div class="callout callout--oneline">
+          <strong>RAG is for facts; finetuning is for form.</strong> RAG gives the model information. Finetuning changes how it behaves.
+        </div>
+
+        <!-- ============ WHEN TO FINETUNE ============ -->
+        <h2 class="body-header"><span class="marker">Facts or form?</span></h2>
+        <p class="body-text">
+          Most failures fall into one of two buckets. Either the model doesn't <em>know</em> something (the policy changed
+          last week, the answer lives in an internal wiki), or it knows enough but <em>behaves</em> wrongly: it ignores your
+          JSON schema, drifts out of house tone, or reasons about a legal clause the wrong way. Pick a failure and see which
+          fix it calls for.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-controls" id="ft-decide-controls"></div>
+        <div class="viz-frame" id="ft-decide"></div>
+        <figcaption class="figure-caption">Illustrative support-assistant failures. <b>RAG</b> changes what goes into the context; <b>finetuning</b> changes the weights. When both fail, finetune the model to use retrieved context well.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>If the failure is…</th><th>Use</th></tr></thead>
+            <tbody>
+              <tr><td>Model lacks or has outdated information</td><td>RAG</td></tr>
+              <tr><td>Model has the information but behaves wrongly (format, style, reasoning pattern)</td><td>Finetuning</td></tr>
+              <tr><td>Both</td><td>Both: e.g., finetune the model to use retrieved context well</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          Even when the failure is about form, finetuning is rarely the first move. Weigh the two lists below before you
+          spend a GPU-hour.
+        </p>
+        <div class="ft-two">
+          <div class="ft-box ft-box--go">
+            <h3>Good reasons to finetune</h3>
+            <ul class="list">
+              <li>A format or style must be <strong>reliable</strong> (strict JSON schema, house tone, a legacy DSL) and prompting isn't consistent enough.</li>
+              <li><strong>Domain-specific behaviour</strong>: specialised terminology or reasoning patterns (medical coding, legal clause classification).</li>
+              <li><strong>Distillation</strong> for cost and latency: teach a small, cheap model to do what a big model does on your task.</li>
+              <li><strong>Bias or safety</strong> adjustments specific to your application.</li>
+              <li><strong>Shorter prompts</strong>: bake long instructions and examples into the weights and cut tokens per call.</li>
+            </ul>
+          </div>
+          <div class="ft-box ft-box--stop">
+            <h3>Reasons not to (yet)</h3>
+            <ul class="list">
+              <li>You haven't exhausted <strong>prompting and RAG</strong>. Do those first: they're cheaper and reversible.</li>
+              <li>You lack enough <strong>high-quality data</strong>, and the ability to keep producing it.</li>
+              <li>Finetuning on a narrow task can degrade other capabilities: <strong>catastrophic forgetting</strong>.</li>
+              <li><strong>Maintenance</strong>: a new base model may beat your finetuned one within months; then you re-finetune and re-evaluate.</li>
+              <li>It needs <strong>ML skills, GPU budget</strong> and the infrastructure to serve a custom model.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · the new hire</span>
+          RAG is handing a capable new hire the right folder before each task. Finetuning is training them until the house way
+          of working becomes habit. A folder won't fix bad habits, and training won't tell them what changed this morning.
+        </div>
+
+        <!-- ============ MEMORY ============ -->
+        <h2 class="body-header"><span class="marker">Why finetuning eats memory</span></h2>
+        <p class="body-text">
+          Inference only needs the weights. Training needs far more, because of the <strong>backward pass</strong>: it needs a
+          <span class="chip ft-chip--grad">gradient</span> for every trainable parameter, the
+          <span class="chip ft-chip--adam">optimizer states</span> (Adam keeps two extra values per parameter), and the
+          <strong>activations</strong> stored during the forward pass. Start with the easy estimate:
+        </p>
+        <div class="tex-block">\text{inference weights} \approx N_{\text{params}} \times \text{bytes per param}</div>
+        <p class="body-text">
+          A 7B model in FP16 or BF16 (2 bytes per parameter) needs about <strong>14 GB</strong> for its weights; INT8 halves
+          that to <strong>7 GB</strong> and INT4 to <strong>3.5 GB</strong>. Serving adds the KV cache and runtime overhead,
+          often 10–20% or more. Full finetuning with Adam in mixed precision costs about 16 bytes per parameter
+          <em>before</em> activations:
+        </p>
+        <div class="tex-block">\underbrace{2}_{\text{FP16 weights}} + \underbrace{2}_{\text{FP16 grads}} + \underbrace{4}_{\text{FP32 master}} + \underbrace{8}_{\text{Adam } m,\ v} = 16 \text{ bytes/param}</div>
+        <p class="body-text">
+          For a 7B model that's about <span class="marker">112 GB</span>, which means multiple GPUs. Drag the model size and
+          compare four ways of running it.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="ft-mem-controls"></div>
+        <div class="viz-frame" id="ft-mem"></div>
+        <p class="ft-readout" id="ft-mem-readout"></p>
+        <figcaption class="figure-caption">Weights, gradients and optimizer states only: <b>activations and the KV cache are not included</b> and come on top. 1 GB = 10⁹ bytes. LoRA and QLoRA bars assume rank-8 adapters on the Q, K, V and O projections (about 0.12% of the parameters of a 7B-shaped model, scaled with size). Dashed lines mark a 24 GB and an 80 GB GPU.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Two levers fall out of that chart. <strong>LoRA</strong> freezes the base weights, so they need no gradients and no
+          optimizer states; only a tiny trainable set does. <strong>QLoRA</strong> also stores the frozen base in 4 bits,
+          which is how a 7B model can be finetuned on a single ~24 GB GPU. Both levers come back below. First, the bits.
+        </p>
+
+        <!-- ============ NUMBER FORMATS ============ -->
+        <h2 class="body-header"><span class="marker">Fewer bits per number</span></h2>
+        <p class="body-text">
+          Every parameter is a number, and the format you store it in sets both its memory cost and what it can represent.
+          Floating-point formats split their bits into a <span class="chip ft-chip--sign">sign</span>, an
+          <span class="chip ft-chip--exp">exponent</span> (how big or small a number can be: range) and a
+          <span class="chip ft-chip--man">mantissa</span> (how many digits survive: precision). Pick a number and watch
+          how each format stores it.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="ft-bits-controls"></div>
+        <div class="viz-frame" id="ft-bits"></div>
+        <figcaption class="figure-caption">Bits are computed live with round-to-nearest. FP8 is shown as E4M3, one common 8-bit variant. The INT rows store a plain integer; real integer quantisation adds a scale factor, as in the next figure. Try <b>70,000</b>: FP16 overflows, BF16 doesn't.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Format</th><th>Bits</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td>FP32</td><td>32</td><td>Full precision; training master weights</td></tr>
+              <tr><td>FP16</td><td>16</td><td>Half precision; small range → can overflow</td></tr>
+              <tr><td>BF16</td><td>16</td><td>Same range as FP32, less precision → stable for training; the common default</td></tr>
+              <tr><td>FP8</td><td>8</td><td>Supported on recent GPUs for training/inference</td></tr>
+              <tr><td>INT8 / INT4</td><td>8 / 4</td><td>Integer quantisation for inference; NF4 is a 4-bit format designed for normally distributed weights (QLoRA)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          <strong>Quantisation</strong> means storing numbers in fewer bits. <strong>Post-training quantisation (PTQ)</strong>
+          does it after training and is the common path for inference (methods such as GPTQ and AWQ; GGUF files for
+          llama.cpp). <strong>Quantisation-aware training (QAT)</strong> simulates low precision during training so the model
+          learns to cope. Weight-only quantisation is the most common; quantising activations too gives more speed but is harder.
+        </p>
+        <p class="body-text">
+          Here is what quantisation does to one layer's weights. Each weight snaps to the nearest level the format can
+          represent, and with fewer bits there are fewer levels to snap to.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="ft-quant-controls"></div>
+        <div class="viz-frame" id="ft-quant"></div>
+        <figcaption class="figure-caption">Illustrative: 400 weights drawn from a normal distribution, quantised with one absmax scale per tensor. <b>Uniform</b> levels are evenly spaced, INT-style; <b>normal-float</b> levels follow the bell curve's quantiles, the idea behind NF4. Error is the RMS error as a fraction of the weights' standard deviation.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          The trade-off: less memory and often faster inference, against some quality loss. The loss is usually small at
+          8-bit and more noticeable at very low bit-widths, which is exactly where spending your few levels wisely (as NF4
+          does) pays off.
+        </p>
+
+        <!-- ============ PEFT / LORA ============ -->
+        <h2 class="body-header"><span class="marker">Train a sliver, not the whole model</span></h2>
+        <p class="body-text">
+          <strong>Full finetuning</strong> updates every weight. It gives the best possible adaptation, but it's the most
+          expensive, carries the highest risk of forgetting, and leaves you with one full copy of the model per task.
+          <strong>Parameter-efficient finetuning (PEFT)</strong> updates a small number of new or existing parameters instead.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Family</th><th>Examples</th><th>Idea</th></tr></thead>
+            <tbody>
+              <tr><td>Adapter-based (additive)</td><td>Adapters, LoRA, QLoRA, DoRA</td><td>Add small trainable modules; base model frozen</td></tr>
+              <tr><td>Soft-prompt-based</td><td>Prompt tuning, prefix tuning</td><td>Learn special "virtual token" embeddings prepended to the input</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          <strong>LoRA</strong> (Low-Rank Adaptation) is the one to understand deeply. Instead of learning a full update
+          <span class="tex">\Delta W</span> to a weight matrix, it approximates the update with the product of two thin matrices:
+        </p>
+        <div class="tex-block">W' = W + BA, \qquad W \in \mathbb{R}^{d \times k}\ \text{(frozen)},\quad B \in \mathbb{R}^{d \times r},\quad A \in \mathbb{R}^{r \times k},\quad r \ll d, k</div>
+        <p class="body-text">
+          The rank <span class="tex">r</span> is small (8, 16 or 64, say), so the trainable parameters per matrix drop from
+          <span class="tex">d \times k</span> to <span class="tex">r(d + k)</span>. With <span class="tex">d = k = 4{,}096</span>
+          and <span class="tex">r = 8</span> that's <strong>65,536</strong> instead of <strong>16.8 million</strong>: about 0.4%.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="ft-lora-controls"></div>
+        <div class="viz-frame" id="ft-lora"></div>
+        <figcaption class="figure-caption">Matrix sides are drawn on a square-root scale so thin matrices stay visible. Each square in the grid is 1/4,096 of the full update. Push <b>r</b> up until LoRA stops saving anything.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Three details make LoRA work. <span class="tex">A</span> is randomly initialised and
+          <span class="tex">B</span> is initialised to <strong>zero</strong>, so <span class="tex">BA = 0</span> and training
+          starts exactly from the base model. Updates are scaled by <span class="tex">\alpha / r</span>. And LoRA is usually
+          applied to the attention projection matrices (Q, K, V, O), often the MLP layers too.
+        </p>
+        <div class="tex-block">h = Wx + \frac{\alpha}{r}\,BAx</div>
+        <p class="body-text">
+          After training you have a choice. <strong>Merge</strong> <span class="tex">BA</span> into
+          <span class="tex">W</span> and pay no extra inference latency. Or keep the adapters separate and
+          <strong>serve many LoRA adapters</strong> on one shared base model: per-customer or per-task adapters, multi-tenant.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="ft-life-controls"></div>
+        <div class="viz-frame" id="ft-life"></div>
+        <figcaption class="figure-caption">Step through one adapter's life. Gradients and optimizer states exist only for <b>A</b> and <b>B</b>; the base <b>W</b> stays frozen until you choose to merge.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          <strong>QLoRA</strong> runs LoRA on top of a base model quantised to 4-bit <strong>NF4</strong>, with tricks like
+          double quantisation and paged optimisers. It makes finetuning large models feasible on a single GPU, at some speed
+          cost. Look back at the memory chart: the QLoRA bar for a 7B model sits far below the 24 GB line.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Start with LoRA, or QLoRA if you're memory-limited. Move to full finetuning only if your evals demand it.
+        </div>
+
+        <!-- ============ TACTICS ============ -->
+        <h2 class="body-header"><span class="marker">A finetuning recipe</span></h2>
+        <p class="body-text">
+          Knowing the techniques is half of it. The other half is the order you do things in, and the handful of
+          hyperparameters that decide whether a finetune helps or quietly breaks the model. Scroll through the recipe.
+        </p>
+      </div>
+
+      <section class="scrolly" id="ft-tactics-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="ft-tactics"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Prove feasibility first</h3>
+            <p>Prompt the <strong>strongest</strong> model you can get on your task. If even it can't do the task, finetuning a small one won't either.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Pick the base model</h3>
+            <p>Follow a progression path: validate with a strong model, try finetuning a mid-size model, then distil into a small model if cost matters. Instruction-tuned bases need less data for chat-style tasks.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Start with LoRA</h3>
+            <p>Start with LoRA, or QLoRA if memory is tight. Move up to full finetuning only if your evals demand it.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Learning rate</h3>
+            <p>Too high destroys prior knowledge. LoRA commonly uses larger learning rates (around <code>1e-4</code>) than full finetuning (around <code>1e-5</code>). Use <strong>warm-up</strong> and <strong>decay</strong>.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Batch size</h3>
+            <p>Larger batches are more stable. If memory is limited, use <strong>gradient accumulation</strong>: run several small batches and add up their gradients before taking one optimizer step.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Epochs</h3>
+            <p>1–3 epochs for larger datasets, more for small ones. Watch <strong>validation loss</strong>: when it turns up while training loss keeps falling, the model is overfitting.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Prompt loss weight</h3>
+            <p>How much the loss counts on prompt tokens versus response tokens. Usually the prompt is <strong>masked or down-weighted</strong>, so the model learns to answer, not to repeat questions.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">8</span>Evaluate against the baseline</h3>
+            <p>Compare with the <strong>prompted base model</strong> on the same eval set, and check for regressions on general capabilities. A finetune that wins your task but breaks everything else is not a win.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <!-- ============ MODEL MERGING (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">Model merging: new skills without more training</h2>
+          <p class="body-text">
+            <strong>Multi-task finetuning</strong> trains one model on several tasks, either simultaneously (mixed data) or
+            sequentially, which risks forgetting the earlier tasks. <strong>Model merging</strong> takes another route: it
+            combines separately finetuned models into one <em>without further training</em>. Picture each model as a point
+            in weight space.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="ft-merge-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="ft-merge"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Task vectors</h3>
+              <p>Finetuning moves a model from the base weights to new weights. The difference is a <strong>task vector</strong>: <span class="tex">\tau = \theta_{\text{finetuned}} - \theta_{\text{base}}</span>. Two finetunes of one base give two task vectors.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Average: model soups</h3>
+              <p>The simplest merge sums or averages the weights. Averaging finetunes of the same base, a <strong>model soup</strong>, lands between them.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Task arithmetic</h3>
+              <p><strong>Add</strong> task vectors to combine skills: <span class="tex">\theta_{\text{base}} + \tau_{\text{math}} + \tau_{\text{code}}</span>. <strong>Subtract</strong> one to remove a behaviour: <span class="tex">\theta_{\text{base}} - \tau_{\text{toxic}}</span>.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>SLERP</h3>
+              <p><strong>Spherical</strong> linear interpolation blends two models along an arc between them instead of along the straight line.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>TIES</h3>
+              <p>Zoom in to individual parameters. <strong>TIES</strong> trims each task vector's small changes, resolves sign conflicts by electing one sign per parameter, then merges only the values that agree with it.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>DARE</h3>
+              <p><strong>DARE</strong> randomly drops a large share of the changes and rescales the rest so the update keeps its overall size. It is often combined with TIES.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">7</span>Stack, concatenate, ship</h3>
+              <p>Layer stacking ("frankenmerges") and concatenating adapters are other options. Merging is useful for <strong>combining skills</strong>, <strong>on-device deployment</strong> and <strong>federated</strong> settings.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout callout--analogy">
+            <span class="callout-label">Analogy</span>
+            A task vector is a set of directions from the base model: "walk this way to get better at maths". Task arithmetic
+            follows two sets of directions in turn; TIES first deletes the tiny steps and settles every argument about which way to go.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ DATASET ENGINEERING ============ -->
+        <h2 class="body-header"><span class="marker marker--magenta">Dataset engineering</span></h2>
+        <p class="body-text">
+          Everything above assumed you had good data. You usually don't, yet. The quality of a finetuned (or evaluated) model
+          is <strong>capped</strong> by the quality, coverage and quantity of its data, so curate, synthesise, verify and
+          process data deliberately. Start with the shape: what the data looks like depends on what you're teaching.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Goal</th><th>Data format</th></tr></thead>
+            <tbody>
+              <tr><td>Instruction following / SFT</td><td><code>(instruction, response)</code> pairs, single- or multi-turn</td></tr>
+              <tr><td>Preference tuning (RLHF/DPO)</td><td><code>(prompt, chosen response, rejected response)</code></td></tr>
+              <tr><td>Reasoning</td><td>Examples with step-by-step reasoning (chain-of-thought)</td></tr>
+              <tr><td>Tool use</td><td>Conversations containing correct tool calls and results</td></tr>
+              <tr><td>Classification / extraction</td><td>Input → label / structured output</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h2 class="body-header"><span class="marker marker--magenta">Quality, coverage, quantity</span></h2>
+        <p class="body-text">Three pillars, in that order of importance for most finetunes:</p>
+        <ol class="list">
+          <li><strong>Quality.</strong> Relevant to the task; aligned with requirements (factually correct, right style); consistent (annotators agree); correctly formatted; deduplicated; compliant (licences, PII, consent). A small, high-quality set often beats a large noisy one.</li>
+          <li><strong>Coverage (diversity).</strong> Span the range of real inputs: topics, phrasings, lengths, languages, difficulty, edge cases, and what the model should refuse. Missing coverage means predictable failures in production.</li>
+          <li><strong>Quantity.</strong> Depends on the task and technique. PEFT on a well-defined task may work with hundreds to a few thousand examples; full finetuning or new skills need more.</li>
+        </ol>
+        <p class="body-text">
+          Don't guess the quantity. Start small, with <strong>50–100 examples</strong>, to check that finetuning helps at all.
+          Then plot performance against dataset size to estimate how much more data is worth.
+        </p>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-controls" id="ft-curve-controls"></div>
+        <div class="viz-frame" id="ft-curve"></div>
+        <p class="ft-readout" id="ft-curve-readout"></p>
+        <figcaption class="figure-caption">Illustrative learning curves, with simulated experiment points at each doubling. Each doubling of data buys less than the last, and the noisy set plateaus lower: a small, high-quality set often beats a large noisy one.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h2 class="body-header"><span class="marker marker--magenta">Where the data comes from</span></h2>
+        <ul class="list">
+          <li><strong>Your own application data</strong> is the best source, and it builds a <strong>data flywheel</strong>. Respect consent and privacy.</li>
+          <li><strong>Public datasets</strong>: check licences, and check for contamination with your eval set.</li>
+          <li><strong>Annotation</strong>: write clear guidelines with examples (the same guidelines can double as your evaluation rubric), measure inter-annotator agreement, and budget for expert annotators in specialist domains.</li>
+        </ul>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <div class="viz-frame" id="ft-flywheel"></div>
+        <figcaption class="figure-caption">The data flywheel: users → data → better model → more users. Every turn should pass through consent and privacy checks.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h2 class="body-header"><span class="marker marker--magenta">Augment, synthesise, verify</span></h2>
+        <p class="body-text">
+          Why synthesise at all? <strong>Scale</strong>, <strong>coverage</strong> of rare cases, <strong>privacy</strong>
+          (synthetic instead of real customer data), <strong>cost</strong> (cheaper than human labelling) and
+          <strong>distillation</strong>. The traditional techniques still work: templates and rules (fill-in-the-blank),
+          simulation (generate scenarios programmatically), and perturbation (paraphrase, swap entities, add noise and
+          typos; also great for robustness testing). AI-powered synthesis adds four more:
+        </p>
+        <ul class="list">
+          <li><strong>Self-instruct-style</strong>: a model generates new instructions from seed examples, then responses; filter for quality.</li>
+          <li><strong>Instruction back-translation</strong>: start from high-quality existing content (docs, answers) and have a model write the instruction that would produce it.</li>
+          <li><strong>Preference data</strong>: models generate multiple responses and a judge (or humans) ranks them.</li>
+          <li><strong>Distillation</strong>: a strong teacher model produces outputs used to train a smaller student.</li>
+        </ul>
+        <p class="body-text">
+          Synthetic data is only as good as its filter. <strong>Verify</strong> it with functional checks (does the generated
+          code run? does the SQL execute?), AI judges against a rubric, heuristics (length, language, duplicates), and human
+          spot checks.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="ft-synth-controls"></div>
+        <div class="viz-frame" id="ft-synth"></div>
+        <figcaption class="figure-caption">Left: synthetic examples run a gauntlet of checks; only survivors join the training set (pass rates illustrative). Right: an illustrative simulation of <b>model collapse</b>, where each generation trains only on the previous generation's outputs, which under-represent the tails.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--warn">
+          <span class="callout-label">Limitations</span>
+          Quality control is hard. Students may learn <strong>superficial imitation</strong>: style without substance.
+          Training repeatedly on model-generated data can cause <strong>model collapse</strong>: loss of diversity and of the
+          tails. Provenance and licensing become murky. And check the teacher's terms of use before distilling: some providers
+          prohibit training competing models on their outputs.
+        </div>
+
+        <h2 class="body-header"><span class="marker marker--magenta">Process before you train</span></h2>
+        <ol class="list">
+          <li><strong>Inspect.</strong> Actually read samples; compute statistics (length distributions, label balance, topic and language mix, most common tokens, sources).</li>
+          <li><strong>Deduplicate.</strong> Exact (hashing), near-duplicate (MinHash + LSH), semantic (embedding similarity). Duplicates skew training and leak between train and test splits.</li>
+          <li><strong>Clean and filter.</strong> Strip HTML and boilerplate, remove PII and toxic content, drop low-quality examples (heuristics, quality classifiers, perplexity filters), and remove examples that conflict with your guidelines.</li>
+          <li><strong>Format.</strong> Convert to the exact chat template and tokenisation of the target model; keep train, validation and test splits separate and contamination-free.</li>
+        </ol>
+        <p class="body-text">
+          Deduplication is the step people get subtly wrong, because "duplicate" has three meanings. Switch between them on
+          the same ten examples.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="ft-dedupe-controls"></div>
+        <div class="viz-frame" id="ft-dedupe"></div>
+        <figcaption class="figure-caption">Exact hashes and MinHash signatures are computed live (character 4-grams, 16 hash functions, 8 LSH bands of 2). The embeddings are hand-built for illustration. Each later row is compared with the earlier rows it collides with; struck-through rows are dropped.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">Five minutes, every time</span>
+          Many data bugs are visible in five minutes of reading. Open the file and read twenty random rows before you train
+          on any of it.
+        </div>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall · Chapter 8</h2><span>Finetuning</span></div>
+          <ol>
+            <li>RAG for facts, finetuning for form. Exhaust prompting and RAG first.</li>
+            <li>Training memory ≫ inference: gradients + optimizer states + activations. Full finetuning with Adam ≈ 16 bytes/param.</li>
+            <li>7B: ~14 GB FP16, ~7 GB INT8, ~3.5 GB INT4 (weights only).</li>
+            <li>BF16 = FP32 range, less precision → training default. PTQ vs QAT.</li>
+            <li>LoRA: <span class="tex">W' = W + BA</span>, rank <span class="tex">r</span>; trains <span class="tex">r(d+k)</span> params; <span class="tex">B</span> starts at zero; mergeable; many adapters per base.</li>
+            <li>QLoRA: LoRA on a 4-bit (NF4) base → single-GPU finetuning.</li>
+            <li>Merging: task arithmetic, SLERP, TIES (trim + resolve sign conflicts), DARE (drop + rescale).</li>
+            <li>Tactics: prove with a strong model → LoRA → tune LR/batch/epochs → compare with baseline.</li>
+          </ol>
+        </section>
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall · Chapter 9</h2><span>Dataset engineering</span></div>
+          <ol>
+            <li>Data format depends on the goal: SFT pairs, preference triples, CoT, tool-use traces.</li>
+            <li>Quality, coverage, quantity: in that order of importance for most finetunes.</li>
+            <li>Start with ~50–100 examples to test; plot score vs data size.</li>
+            <li>Synthesis: templates, perturbation, self-instruct, back-translation, distillation. Always verify.</li>
+            <li>Watch for superficial imitation, model collapse, licence issues.</li>
+            <li>Process: inspect → dedupe (exact, MinHash/LSH, semantic) → clean/filter → format with the right chat template.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapters 7 (Finetuning) and 8 (Dataset Engineering).</li>
+          <li>Hu et al., "LoRA: Low-Rank Adaptation of Large Language Models", 2021.</li>
+          <li>Dettmers et al., "QLoRA: Efficient Finetuning of Quantized LLMs", 2023.</li>
+          <li>Micikevicius et al., "Mixed Precision Training", 2017.</li>
+          <li>Frantar et al., "GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers", 2022; Lin et al., "AWQ: Activation-aware Weight Quantization", 2023.</li>
+          <li>Wortsman et al., "Model soups: averaging weights of multiple fine-tuned models improves accuracy without increasing inference time", 2022.</li>
+          <li>Ilharco et al., "Editing Models with Task Arithmetic", 2022.</li>
+          <li>Yadav et al., "TIES-Merging: Resolving Interference When Merging Models", 2023.</li>
+          <li>Yu et al., "Language Models are Super Mario: Absorbing Abilities from Homologous Models as a Free Lunch" (DARE), 2023.</li>
+          <li>Wang et al., "Self-Instruct: Aligning Language Models with Self-Generated Instructions", 2022; Li et al., "Self-Alignment with Instruction Backtranslation", 2023.</li>
+          <li>Shumailov et al., "AI models collapse when trained on recursively generated data", <em>Nature</em>, 2024.</li>
+          <li>Broder, "On the resemblance and containment of documents" (MinHash), 1997.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

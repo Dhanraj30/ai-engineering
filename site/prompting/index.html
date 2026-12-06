@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prompt &amp; Context Engineering · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of prompt and context engineering: the adaptation ladder, the anatomy of a prompt, chat templates, lost in the middle, the context-window budget, and layered defences against prompt injection." />
+    <meta property="og:title" content="Prompt &amp; Context Engineering" />
+    <meta property="og:description" content="The adaptation ladder, the anatomy of a prompt, the finite attention budget of a context window, and layered defences against prompt injection." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Prompt &amp; Context Engineering</h1>
+        <p class="hero-sub">Everything a model knows about your task arrives through one finite window. What goes in it, where it goes, and what you leave out.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          <strong>Prompt engineering</strong> is writing instructions that get the behaviour you want without changing
+          the model's weights. <strong>Context engineering</strong> is the bigger job around it: managing
+          <em>everything</em> that goes into the model's context window, from instructions and examples to tool
+          definitions, retrieved data and conversation history.
+        </p>
+        <p class="body-text">
+          Both rest on the same fact. The model sees nothing about your task except the tokens in its window, and it does
+          not pay equal attention to all of them. This article starts with a single prompt, then zooms out to the whole
+          window, and ends with what happens when the text in that window is trying to attack you.
+        </p>
+
+        <!-- ============ LADDER ============ -->
+        <h2 class="body-header"><span class="marker">The adaptation ladder</span></h2>
+        <p class="body-text">
+          There are four levers for adapting a foundation model to your problem, and they form a ladder:
+          <span class="chip chip--in">prompting</span> → <span class="chip chip--sky">context / RAG</span> →
+          <span class="chip chip--hidden">tools / agents</span> → <span class="chip chip--out">finetuning</span>.
+          Each rung adds cost, latency and maintenance. So the rule is simple: try the cheapest lever first, and climb only
+          when evaluation shows you must.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame" id="ladder-viz"></div>
+          <div class="viz-controls" id="ladder-controls"></div>
+          <figcaption class="figure-caption">Pick a rung. The meters are <b>relative, not to scale</b>: the point is that every step up costs more to build, run and keep working. The gate between rungs is your eval set.</figcaption>
+        </figure>
+        <p class="body-text">
+          This article is about the first rung and the context-management half of the second. Retrieval gets
+          <a href="../rag/">its own article</a>.
+        </p>
+
+        <!-- ============ ANATOMY ============ -->
+        <h2 class="body-header"><span class="marker">The anatomy of a prompt</span></h2>
+        <p class="body-text">Most prompts are built from three parts:</p>
+        <ul class="list">
+          <li><span class="chip chip--violet">Task description</span>: the role, goal, constraints and output format.</li>
+          <li><span class="chip chip--mint">Examples</span>: demonstrations of input → output.</li>
+          <li><span class="chip chip--in">The actual input</span>: the user's question, or the document to process.</li>
+        </ul>
+        <p class="body-text">
+          Models can learn a task from instructions and examples inside the prompt, with no weight updates. This is
+          <strong>in-context learning (ICL)</strong>. <strong>Zero-shot</strong> means instructions only;
+          <strong>few-shot</strong> means instructions plus a handful of examples. Examples help most when the format is
+          unusual or the domain has its own conventions, like the house ticket format below. Toggle the parts and watch the
+          output change.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame" id="anatomy-viz"></div>
+          <div class="viz-controls" id="anatomy-controls"></div>
+          <figcaption class="figure-caption">A support-triage prompt with a house format, <code>PRIORITY · TEAM · INTENT</code>. Outputs are <b>illustrative</b>, written to show typical behaviour. Try examples with no task description: the pattern alone teaches the format.</figcaption>
+        </figure>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Choose diverse, canonical examples: 3–5 good ones beat 20 edge cases. Modern strong models need fewer examples
+          than older ones, so add them when the output format or conventions are unusual, not by default.
+        </div>
+
+        <!-- ============ CHAT TEMPLATE ============ -->
+        <h2 class="body-header"><span class="marker">System prompts and chat templates</span></h2>
+        <p class="body-text">
+          The <strong>system prompt</strong> sets persistent behaviour (role, rules, format) and is written by you, the
+          developer. The <strong>user prompt</strong> carries the request. In an API they look like separate messages, but
+          the model only ever reads one stream of tokens. Under the hood, both are concatenated with a
+          <strong>chat template</strong>: special tokens that mark where each role starts and stops.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame" id="template-viz"></div>
+          <div class="viz-controls" id="template-controls"></div>
+          <figcaption class="figure-caption">The same three messages flattened with two real templates, ChatML and Llama 3. Pick <b>Wrong template</b> to send ChatML to a model trained on Llama 3: the role markers become ordinary text (token splits illustrative).</figcaption>
+        </figure>
+        <p class="body-text">
+          Hosted APIs apply the template for you. When you self-host an open model, a wrong template does not throw an
+          error. The model simply stops seeing clean role boundaries, and quality silently degrades. Use exactly the template
+          the model was trained with.
+        </p>
+
+        <!-- ============ LOST IN THE MIDDLE ============ -->
+        <h2 class="body-header"><span class="marker">Long context is not perfect recall</span></h2>
+        <p class="body-text">
+          Context windows have grown from a few thousand tokens to hundreds of thousands, and some models take around a
+          million or more. But models don't use every position equally. Facts are often retrieved worse when they sit in
+          the <strong>middle</strong> of a long context, an effect called <span class="marker">lost in the middle</span>
+          (Liu et al., 2023). And quality can degrade as the context fills up, which practitioners call
+          <span class="marker">context rot</span>.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame" id="needle-viz"></div>
+          <div class="viz-controls" id="needle-controls"></div>
+          <figcaption class="figure-caption">Drag the orange <b>needle</b> (the one document that holds the answer) along the context, or use the slider. Then fill the window. The U-shape follows Liu et al. (2023); the curve itself is <b>illustrative</b>, not their data.</figcaption>
+        </figure>
+        <p class="body-text">The practical rules follow directly from the shape of that curve:</p>
+        <ul class="list">
+          <li>Put instructions at the <strong>start</strong>, and repeat the key instruction or question at the <strong>end</strong> of very long prompts.</li>
+          <li>Put the most relevant material where it is easiest for the model to use, not buried in the middle.</li>
+          <li>Test with <strong>needle-in-a-haystack</strong> probes on your own data: plant a known fact at different depths and check the model finds it.</li>
+        </ul>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Check yourself</span>
+          You need answers from a 300-page contract in a single call. Where do the instructions go, where does the question
+          go, and how would you find out whether the model really reads page 150?
+          <details class="reveal-answer">
+            <summary>Show answer</summary>
+            Instructions first, the contract in the middle, and the question repeated at the very end. Then probe it: plant
+            a known clause at several depths, including the middle, and measure how often the model finds it.
+          </details>
+        </div>
+
+        <!-- ============ BEST PRACTICES ============ -->
+        <h2 class="body-header"><span class="marker">Writing prompts that work</span></h2>
+        <p class="body-text">
+          Good prompting is less about magic phrases and more about removing ambiguity. Nine habits cover most of it:
+        </p>
+        <ol class="list">
+          <li><strong>Write clear, explicit instructions.</strong> Say exactly what you want, including length, tone, audience, format, and what to do when unsure ("If the answer is not in the documents, say I don't know").</li>
+          <li><strong>Give the model a persona or role</strong> when it helps calibrate expertise and tone.</li>
+          <li><strong>Provide examples</strong> of the output you want (and, sparingly, of what to avoid).</li>
+          <li><strong>Specify the output format</strong>: a JSON schema, a markdown table, XML tags. Use delimiters such as <code>&lt;document&gt;…&lt;/document&gt;</code> to separate instructions from data.</li>
+          <li><strong>Provide sufficient context</strong>: reference documents, definitions, user data. Restrict the model to that context when facts matter.</li>
+          <li><strong>Break complex tasks into subtasks</strong>, such as classify intent → retrieve → answer → check. Each step is easier to debug and evaluate, easy steps can run on cheaper models, and steps can run in parallel. The price is more calls and more latency.</li>
+          <li><strong>Give the model time to think</strong>: ask for step-by-step reasoning (chain-of-thought) or a plan before the answer. With reasoning models, allot a thinking budget. Hide the intermediate reasoning from end users when appropriate.</li>
+          <li><strong>Iterate systematically</strong>: change one thing at a time, measure on your eval set, keep a log.</li>
+          <li><strong>Version and organise prompts</strong>: keep them in files or a prompt registry rather than scattered through code, version them with metadata (model, date, eval score), and test them in CI.</li>
+        </ol>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame" id="makeover-viz"></div>
+          <figcaption class="figure-caption">Start from "Summarise this contract." and switch habits on one at a time. Each one adds a specific, checkable piece of the prompt, colour-coded by habit. Contract text and metadata are <b>illustrative</b>.</figcaption>
+        </figure>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice · prompt optimisers</span>
+          Some tools optimise prompts automatically, for example DSPy-style optimisers that search over instructions and
+          examples against a metric. They are useful, but read what they generate: they can produce expensive or brittle
+          prompts and hide many extra API calls.
+        </div>
+
+        <!-- ============ CONTEXT ENGINEERING ============ -->
+        <h2 class="body-header"><span class="marker">From prompts to context</span></h2>
+        <p class="body-text">
+          Anthropic describes context engineering as the natural progression of prompt engineering. The job is to find
+          <span class="marker">the smallest set of high-signal tokens</span> that maximises the chance of the outcome you
+          want, because a model's attention is a <strong>finite budget</strong>.
+        </p>
+        <p class="body-text">
+          In a simple chatbot the prompt you wrote is most of the context. In an agent forty steps into a task, your prompt
+          is a sliver: tool definitions, retrieved documents, history and tool results all compete for the same space. Build
+          a window below and see what fills it.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-controls" id="budget-top"></div>
+          <div class="viz-frame" id="budget-viz"></div>
+          <div class="viz-controls budget-sliders" id="budget-sliders"></div>
+          <div class="viz-controls" id="budget-actions"></div>
+          <figcaption class="figure-caption">Each slider is one thing competing for the window. Try the <b>coding agent</b> preset, then <b>Compact history</b> and <b>Clear old tool results</b>. Token counts and the warning bands are <b>illustrative</b>.</figcaption>
+        </figure>
+        <p class="body-text">
+          A bigger window does not change the lesson. Switch to 1M tokens and the bar looks empty, but every token you add
+          still competes for attention with every other token. The techniques below keep the window clear.
+        </p>
+      </div>
+
+      <!-- ============ DESK SCROLLY ============ -->
+      <section class="scrolly" id="desk-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="desk-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>A cluttered window</h3>
+            <p>A coding agent is asked to <code>fix the failing login test</code>. The naive setup loads everything: a long system prompt full of rules, six overlapping tools, the whole repository, every past turn and every raw tool output. The window is nearly full before the model has done any thinking.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Right-altitude system prompt</h3>
+            <p>Too low, and the system prompt is a pile of brittle if-else rules. Too high, and it's vague platitudes like "be helpful". The right altitude is <strong>clear principles plus structure</strong>: sections or tags such as <code>## Tools</code>, <code>## Output format</code>, <code>## When unsure</code>.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Minimal, distinct tools</h3>
+            <p>If a human can't tell which tool fits a situation, neither can the model. <code>search_docs</code>, <code>find_docs</code> and <code>query_kb</code> do the same job. Merge overlapping tools, and give the survivors clear names and descriptions.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Just-in-time retrieval</h3>
+            <p>Keep lightweight <strong>references</strong> in context (file paths, IDs, URLs) and load the content through tools only when it's needed. A coding agent greps and opens files instead of loading the whole repo.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>Compaction</h3>
+            <p>When the context nears its limit, <strong>summarise the history</strong> and continue from the summary. Keep the decisions and open issues; drop the raw tool outputs.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Structured note-taking</h3>
+            <p>The agent writes persistent notes <strong>outside</strong> the context window, such as a <code>progress.md</code> file or a memory tool, and reads them back later. Its progress survives compaction and even a fresh session.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Sub-agents</h3>
+            <p>Specialised sub-agents explore with <strong>clean contexts</strong> of their own and hand back condensed results to a coordinator. Research sub-agents might each return a 1–2k-token summary instead of everything they read.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">8</span>Tool-result clearing</h3>
+            <p>The agent keeps working and new raw outputs pile up. Once a tool output has been used, <strong>remove it</strong>. Keep "auth.py edited", not the full file.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">9</span>A desk, not a warehouse</h3>
+            <p>Same task, same model, a fraction of the tokens. Only what the current step needs sits on the desk, and the agent knows where everything else is filed.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text">The same seven techniques as a reference table:</p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Technique</th><th>Idea</th><th>Example</th></tr></thead>
+            <tbody>
+              <tr><td>Right-altitude system prompt</td><td>Not brittle if-else rules, not vague platitudes: clear principles plus structure (sections, tags)</td><td><code>## Tools ## Output format ## When unsure</code></td></tr>
+              <tr><td>Minimal, distinct tools</td><td>If a human can't tell which tool fits a situation, neither can the model</td><td>Merge overlapping tools; clear names and descriptions</td></tr>
+              <tr><td>Just-in-time retrieval</td><td>Keep lightweight references (file paths, IDs, URLs) in context; load content via tools only when needed</td><td>A coding agent greps and opens files instead of loading the whole repo</td></tr>
+              <tr><td>Compaction</td><td>When the context nears its limit, summarise the history and continue with the summary</td><td>Keep decisions and open issues; drop raw tool outputs</td></tr>
+              <tr><td>Structured note-taking</td><td>The agent writes persistent notes or memory outside the context window and reads them later</td><td>A <code>progress.md</code> or a memory tool</td></tr>
+              <tr><td>Sub-agents</td><td>Specialised agents explore with clean contexts and return condensed results to a coordinator</td><td>Research sub-agents each return a 1–2k-token summary</td></tr>
+              <tr><td>Tool-result clearing</td><td>Old tool outputs are removed once used</td><td>Keep "file X edited", not the full file</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy · the desk</span>
+          The context window is a <strong>desk, not a warehouse</strong>. You keep only what you need for the current step
+          on the desk, and you know where everything else is filed.
+        </div>
+
+        <!-- ============ ATTACKS ============ -->
+        <h2 class="body-header"><span class="marker">When the input fights back</span></h2>
+        <p class="body-text">
+          Once your app is public, users and content will try to manipulate the model. That is
+          <strong>defensive prompt engineering</strong>, and it starts with knowing the attacks by name. Pick one to see what
+          it looks like.
+        </p>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-frame" id="attacks-viz"></div>
+          <figcaption class="figure-caption">The five attack types from the notes. Each scenario shows an <b>illustrative, undefended</b> app so you can see what goes wrong; harmful content is redacted.</figcaption>
+        </figure>
+        <p class="body-text">
+          One of these is in a class of its own. With <strong>indirect prompt injection</strong>, the attacker never talks to
+          your app at all. They plant instructions in content your model will read later: a web page, an email, a PDF, a
+          tool result.
+        </p>
+        <figure class="figure reveal">
+          <div class="viz-frame" id="inject-viz"></div>
+          <div class="viz-controls" id="inject-controls"></div>
+          <figcaption class="figure-caption">An undefended browsing agent. The page looks harmless to a human; the injected line is hidden text. Press <b>Play</b> to watch data and instructions mix in one context.</figcaption>
+        </figure>
+        <div class="callout callout--warn">
+          <span class="callout-label">Why agents raise the stakes</span>
+          Indirect injection is the most dangerous attack for agents, because the model reads untrusted content
+          <em>and</em> has the power to act. A chatbot that is fooled says something wrong. An agent that is fooled does
+          something wrong.
+        </div>
+      </div>
+
+      <!-- ============ DEFENCES (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">Defence in layers</h2>
+          <p class="body-text">
+            No single defence is sufficient. Prompts can be overridden, models can be talked round, classifiers miss
+            things. So you stack defences at three levels (the prompt, the model and the system around it) and treat the
+            system level as the one that matters most. Follow the injected email instruction from the last figure as each
+            layer goes up.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="defence-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="defence-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Prompt level</h3>
+              <p>State explicitly what the model must never do. Wrap untrusted content in delimiters and tell the model it is <strong>data, not instructions</strong>. Repeat critical instructions after the user input: the "sandwich". It helps, but a clever enough payload can still talk past it.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Model level</h3>
+              <p>Use models trained with an <strong>instruction hierarchy</strong>: system &gt; developer &gt; user &gt; tool output. An instruction arriving inside a web page is tool output, the lowest rank, so the model learns to treat it as content rather than a command.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Least privilege</h3>
+              <p>Now the system level, the most important. Give the model only the tools and permissions it needs, <strong>read-only by default</strong>. A summarising agent has no business holding a <code>send_email</code> tool, and an injection can't use a tool that isn't there.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Human approval</h3>
+              <p>For irreversible or high-impact actions (send, pay, delete), a person approves first. The model can propose the action; it can't complete it alone.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>No secrets in prompts</h3>
+              <p>Never put secrets in prompts, and assume the system prompt <strong>can leak</strong>. Keys and credentials live in the tool layer, out of the model's sight.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>Input and output guardrails</h3>
+              <p>Classifiers screen inputs for injection, PII and toxicity. Outputs are validated <strong>before anything executes</strong>: SQL checked against an allow-list, generated code run in a sandbox.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">7</span>Isolate untrusted content</h3>
+              <p>A <strong>quarantined</strong> model reads the untrusted page and returns only structured fields. The privileged model, the one with tools, never sees the raw text, so the hidden instruction has nowhere to go.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">8</span>Monitor and red-team</h3>
+              <p>Log every tool call, watch for anomalies, and attack your own system continuously. New jailbreaks appear all the time; the defences you shipped last quarter need testing against this quarter's attacks.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout">
+            <span class="callout-label">In practice</span>
+            Design as if the injection will succeed. For each tool you give an agent, ask: if the model followed an
+            attacker's instructions, what is the worst it could do with this? Then shrink that answer with permissions,
+            approval and isolation.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Answer each one, then check</span></div>
+          <ol>
+            <li><strong>What are the four rungs of the adaptation ladder, and when do you climb?</strong> Prompt → context/RAG → tools/agents → finetune. Climb only when evaluation shows the cheaper rung isn't enough.</li>
+            <li><strong>Zero-shot or few-shot, and why does the chat template matter?</strong> Zero-shot is instructions only; few-shot adds examples (in-context learning). A wrong template when self-hosting silently degrades quality.</li>
+            <li><strong>Does a long context mean perfect recall?</strong> No: facts get lost in the middle and quality rots as the window fills. Instructions at the start, key question repeated at the end.</li>
+            <li><strong>Which prompting habits matter most?</strong> Explicit instructions, examples, format, context, decomposition, time to think, systematic iteration, versioning.</li>
+            <li><strong>What is context engineering optimising for?</strong> The smallest high-signal context, using just-in-time retrieval, compaction, notes and sub-agents.</li>
+            <li><strong>Name the attacks and the layered defence.</strong> Prompt extraction, jailbreaks, direct and indirect injection, data extraction. Defend in layers: least privilege + human approval + guardrails + isolation.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 5.</li>
+          <li>Anthropic, "Effective context engineering for AI agents", 2025.</li>
+          <li>Liu et al., "Lost in the Middle: How Language Models Use Long Contexts", 2023.</li>
+          <li>Hong, Troynikov and Huber, "Context Rot: How Increasing Input Tokens Impacts LLM Performance", Chroma, 2025.</li>
+          <li>Brown et al., "Language Models are Few-Shot Learners", 2020.</li>
+          <li>Wei et al., "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models", 2022.</li>
+          <li>Khattab et al., "DSPy: Compiling Declarative Language Model Calls into Self-Improving Pipelines", 2023.</li>
+          <li>Greshake et al., "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection", 2023.</li>
+          <li>Wallace et al., "The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions", 2024.</li>
+          <li>Anil et al., "Many-shot Jailbreaking", Anthropic, 2024.</li>
+          <li>Simon Willison, "The Dual LLM pattern for building AI assistants that can resist prompt injection", 2023.</li>
+          <li>OWASP, "Top 10 for Large Language Model Applications" (LLM01: Prompt Injection), 2025.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>
