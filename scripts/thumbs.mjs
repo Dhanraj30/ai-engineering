@@ -292,5 +292,108 @@ thumbs.cheatsheet = frame(
    @keyframes hl{0%{transform:scaleX(0)}15%,85%{transform:scaleX(1)}100%{transform:scaleX(0)}}`
 );
 
+/* 14. Transformer internals: a decoder block on the residual stream */
+{
+  const branch = (out, top, bot, add, label, fill) => `
+    <path d="M260 ${out} H510 V${bot}" class="s flow" fill="none" stroke-dasharray="12 10"/>
+    <path d="M510 ${top} V${add} H274" class="s flow" fill="none" stroke-dasharray="12 10"/>
+    <rect x="390" y="${top}" width="240" height="${bot - top}" fill="${fill}" class="s"/>
+    <text class="lab" x="510" y="${(top + bot) / 2 + 8}" text-anchor="middle">${label}</text>
+    <circle cx="260" cy="${add}" r="14" fill="#fff" class="s"/><path d="M252 ${add}H268M260 ${add - 8}V${add + 8}" class="t"/>`;
+  thumbs.transformer = frame(
+    `<path d="M260 470 V40" class="s" fill="none"/><path d="M248 54 L260 34 L272 54" class="s" fill="none"/>
+     ${branch(440, 340, 400, 300, "ATTENTION", C.magenta)}
+     ${branch(270, 170, 230, 130, "MLP", C.cyan)}
+     <text class="lab" x="200" y="255" text-anchor="middle" transform="rotate(-90 200 255)">RESIDUAL STREAM</text>
+     <path d="M660 120 H690 V420 H660" class="s" fill="none"/><text x="735" y="282" font-size="40" text-anchor="middle">×N</text>
+     <g><circle r="15" fill="${C.banana}" class="s"/><animateMotion dur="4s" repeatCount="indefinite" path="M260 470 V40"/></g>`,
+    `.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-22}}`
+  );
+}
+
+/* 15. Multimodal: image patches, text and audio become one token sequence */
+{
+  const sky = [C.cyan, C.cyan, C.cyan, C.banana];
+  const patches = [];
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) {
+      const fill = i === 0 ? sky[j] : i === 1 ? (j === 3 ? C.banana : C.cyan) : i === 2 ? (j === 1 || j === 2 ? C.mint : C.cyan) : C.mint;
+      patches.push(`<rect class="pt" style="animation-delay:${(i * 4 + j) * 0.12}s" x="${60 + j * 42}" y="${50 + i * 42}" width="42" height="42" fill="${fill}" stroke="${C.ink}" stroke-width="2"/>`);
+    }
+  let wave = "M60 380";
+  for (let x = 0; x <= 170; x += 5) wave += ` L${60 + x} ${380 - Math.sin(x / 6) * (10 + 26 * Math.sin((x / 170) * Math.PI))}`;
+  const row = (y, fill, labels, d0) =>
+    labels
+      .map((l, i) => `<g class="tk" style="animation-delay:${d0 + i * 0.15}s"><rect x="${320 + i * 52}" y="${y - 22}" width="44" height="44" rx="4" fill="${fill}" class="t"/>${l ? `<text class="mono" x="${342 + i * 52}" y="${y + 6}" font-size="15" text-anchor="middle">${l}</text>` : ""}</g>`)
+      .join("");
+  const arrow = (x1, y1, x2, y2) => `<path d="M${x1} ${y1} L${x2} ${y2}" class="t"/><path d="M${x2 - 10} ${y2 - 7} L${x2} ${y2} L${x2 - 10} ${y2 + 7}" class="t" fill="none"/>`;
+  thumbs.multimodal = frame(
+    `${patches.join("")}<rect x="60" y="50" width="168" height="168" fill="none" class="s"/>
+     <rect x="60" y="238" width="180" height="40" rx="4" fill="${C.peach}" class="s"/><text class="mono" x="150" y="264" font-size="17" text-anchor="middle">what is this?</text>
+     <path d="${wave}" fill="none" class="s"/><text class="lab" x="60" y="335" font-size="18">AUDIO</text>
+     ${arrow(240, 134, 305, 134)}${arrow(250, 258, 305, 258)}${arrow(240, 380, 305, 380)}
+     ${row(134, C.cyan, ["", "", "", "", ""], 0)}${row(258, C.peach, ["what", "is", "this", "?", ""].slice(0, 4), 0.8)}${row(380, C.banana, ["", "", "", "", ""], 1.4)}
+     ${arrow(585, 134, 625, 200)}${arrow(530, 258, 625, 258)}${arrow(585, 380, 625, 316)}
+     <rect x="630" y="160" width="130" height="200" rx="6" fill="${C.magenta}" class="s"/><text class="lab" x="695" y="268" text-anchor="middle">LLM</text>`,
+    `.pt{animation:pt 3s ease-in-out infinite}@keyframes pt{0%,100%{opacity:1}10%{opacity:.35}}
+     .tk{animation:tk 4s ease-out infinite}@keyframes tk{0%{opacity:0}12%,85%{opacity:1}100%{opacity:0}}`
+  );
+}
+
+/* 16. Agents in production: a durable state machine with checkpoints */
+{
+  const states = [
+    ["PENDING", C.stone],
+    ["RUNNING", C.banana],
+    ["APPROVAL", C.magenta],
+    ["DONE", C.mint],
+  ];
+  thumbs["agent-systems"] = frame(
+    `<path d="M290 112 V230 M400 112 V230 M510 112 V230" class="t flow" stroke-dasharray="8 8"/>
+     <path d="M115 230 V200 Q115 150 290 140" class="t flow" fill="none" stroke-dasharray="8 8"/>
+     <path d="M685 230 V200 Q685 150 510 140" class="t flow" fill="none" stroke-dasharray="8 8"/>
+     <ellipse cx="400" cy="112" rx="120" ry="18" fill="${C.cyan}" class="s"/>
+     <path d="M280 60 V112 A120 18 0 0 0 520 112 V60" fill="${C.cyan}" class="s"/>
+     <ellipse cx="400" cy="60" rx="120" ry="18" fill="${C.cyan}" class="s"/>
+     <text x="400" y="100" font-size="18" text-anchor="middle" letter-spacing="1">CHECKPOINTS</text>
+     ${states
+       .map(([l, f], i) => `<rect x="${40 + i * 190}" y="230" width="150" height="70" rx="6" fill="${f}" class="s"/><text x="${115 + i * 190}" y="272" font-size="18" text-anchor="middle" letter-spacing="1">${l}</text>${i < 3 ? `<path d="M${192 + i * 190} 265 H${226 + i * 190}" class="s"/><path d="M${218 + i * 190} 257 L${228 + i * 190} 265 L${218 + i * 190} 273" class="t" fill="none"/>` : ""}`)
+       .join("")}
+     <rect x="230" y="380" width="150" height="62" rx="6" fill="${C.salmon}" class="s"/><text x="305" y="418" font-size="18" text-anchor="middle" letter-spacing="1">FAILED</text>
+     <path d="M285 300 V378" class="s"/><path d="M335 378 Q370 340 340 302" class="t" fill="none" stroke-dasharray="6 6"/>
+     <text x="420" y="350" font-size="16" letter-spacing="1">RETRY FROM CHECKPOINT</text>
+     <g><circle r="13" fill="${C.rose}" class="t"/><animateMotion dur="6s" repeatCount="indefinite" path="M115 265 H685"/></g>`,
+    `.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-16}}`
+  );
+}
+
+/* 17. Compression: a big, partly pruned model becomes a small one */
+{
+  let seed = 11;
+  const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const big = [];
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 8; j++) {
+      const pruned = r() < 0.4;
+      big.push(`<rect ${pruned ? `class="pr" style="animation-delay:${(r() * 2).toFixed(2)}s" ` : ""}x="${60 + j * 32}" y="${110 + i * 32}" width="32" height="32" fill="${(i * 3 + j) % 4 ? C.peach : C.salmon}" stroke="${C.ink}" stroke-width="1"/>`);
+    }
+  const small = [];
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j < 4; j++) small.push(`<rect x="${540 + j * 32}" y="${174 + i * 32}" width="32" height="32" fill="${(i + j) % 2 ? C.banana : C.mint}" stroke="${C.ink}" stroke-width="1"/>`);
+  thumbs.compression = frame(
+    `${big.join("")}<rect x="60" y="110" width="256" height="256" fill="none" class="s"/>
+     <text class="lab" x="188" y="95" text-anchor="middle">BIG MODEL</text>
+     <g class="go"><path d="M350 238 H490" class="s"/><path d="M476 224 L494 238 L476 252" class="s" fill="none"/></g>
+     <text x="420" y="214" font-size="15" text-anchor="middle" letter-spacing="1">PRUNE · DISTIL</text>
+     <text x="420" y="278" font-size="15" text-anchor="middle" letter-spacing="1">QUANTISE</text>
+     <g class="sm">${small.join("")}<rect x="540" y="174" width="128" height="128" fill="none" class="s"/></g>
+     <text class="lab" x="604" y="159" text-anchor="middle">SMALL</text>
+     <text class="mono" x="604" y="340" font-size="22" text-anchor="middle">FP16 → INT4</text>`,
+    `.pr{animation:pr 4s ease-in-out infinite}@keyframes pr{0%,15%{opacity:1}35%,85%{opacity:.08}100%{opacity:1}}
+     .go{animation:go 1.6s ease-in-out infinite}@keyframes go{50%{transform:translateX(10px)}}
+     .sm{transform-box:fill-box;transform-origin:center;animation:sm 4s ease-in-out infinite}@keyframes sm{0%,30%{transform:scale(.85)}50%,85%{transform:scale(1)}100%{transform:scale(.85)}}`
+  );
+}
+
 for (const [slug, svg] of Object.entries(thumbs)) writeFileSync(resolve(OUT, `${slug}.svg`), svg);
 console.log(`wrote ${Object.keys(thumbs).length} thumbnails to ${OUT}`);

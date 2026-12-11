@@ -218,7 +218,8 @@ export const DECISIONS = [
   { problem: "High-stakes decisions", answer: "Human in the loop + confidence thresholds + audit log", join: "+", qs: [99, 66], link: "production" },
 ];
 
-// H4, verbatim: "Term — definition".
+// H4: "Term — definition". The notes' glossary verbatim, plus terms from the second set of notes
+// (AI Engineering interview notes). Sorted A–Z below, so order here does not matter.
 export const GLOSSARY = [
   "Agent — model that plans and takes actions with tools in a loop.",
   "ANN — approximate nearest neighbour search (HNSW, IVF, PQ).",
@@ -231,7 +232,7 @@ export const GLOSSARY = [
   "Context window — max tokens a model can process in one call.",
   "Continuous batching — adding/removing sequences from a batch at every decode step.",
   "Cross-encoder — model scoring a (query, document) pair jointly; used for reranking.",
-  "Distillation — training a small model to imitate a larger one.",
+  "Distillation — training a small student model to imitate a larger teacher, often on its soft targets (KL divergence).",
   "DPO — Direct Preference Optimization; preference tuning without a reward model.",
   "Embedding — vector representing meaning.",
   "FDE — Forward Deployed Engineer.",
@@ -268,10 +269,28 @@ export const GLOSSARY = [
   "Speculative decoding — draft model proposes, target verifies in one pass.",
   "Temperature / top-k / top-p — sampling controls.",
   "TTFT / TPOT — time to first token / time per output token.",
+  "Agentic AI — systems that pursue a goal through planning, tool use and feedback, within permissions and budgets.",
+  "Causal mask — stops each position attending to later positions, so a decoder can’t see the answer it predicts.",
+  "Circuit breaker — after repeated failures, stop calling a dependency for a while, then retry cautiously.",
+  "Cross-attention — queries from one sequence attend to keys/values from another (encoder–decoder, multimodal).",
+  "Durable execution — persisting a workflow’s progress at checkpoints so it resumes after a crash.",
+  "Episodic / semantic / procedural memory — an agent’s record of what happened / facts / how to do things.",
+  "Golden dataset — curated, labelled evaluation cases run against every meaningful change.",
+  "Idempotency key — unique ID on a side-effecting request, so a retry runs it at most once.",
+  "Multi-head attention — several attention heads in parallel, concatenated and projected back.",
+  "Multimodal model — processes or generates more than one modality: text, images, audio, video.",
+  "Pruning — removing weights (unstructured) or whole heads/channels (structured) to shrink a model.",
+  "PTQ / QAT — post-training quantization / quantization-aware training.",
+  "Residual stream — the running vector each transformer block reads from and adds its output to.",
+  "Self-attention — Q, K and V all come from the same sequence.",
+  "SLM — small language model; cheaper and faster for narrow tasks such as classification or extraction.",
+  "Subagent — specialised agent given a bounded task, with clear inputs, outputs and permissions.",
+  "Vector database — stores embeddings plus metadata and serves similarity search.",
+  "ViT — vision transformer; splits an image into patches and treats each as a token.",
 ].map((line) => {
   const i = line.indexOf(" — ");
   return { term: line.slice(0, i), def: line.slice(i + 3) };
-});
+}).sort((a, b) => a.term.localeCompare(b.term, "en", { sensitivity: "base" }));
 
 // H5: further reading, grouped as in the notes.
 export const READING = [

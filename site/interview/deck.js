@@ -1,6 +1,6 @@
 // The flashcard deck: topic chips, search, status filter, shuffle, a flipping
 // card with keyboard shortcuts, a read-all list mode and per-topic progress.
-import { TOPICS } from "./qa.js";
+import { TOPICS } from "./questions.js";
 import { store } from "./store.js";
 import { reducedMotion } from "../shared/js/viz.js";
 

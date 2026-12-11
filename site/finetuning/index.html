@@ -186,7 +186,9 @@
         <p class="body-text">
           The trade-off: less memory and often faster inference, against some quality loss. The loss is usually small at
           8-bit and more noticeable at very low bit-widths, which is exactly where spending your few levels wisely (as NF4
-          does) pays off.
+          does) pays off. Quantisation is one of several ways to shrink a model; pruning, low-rank factorisation,
+          knowledge distillation and routing work to small models are covered in
+          <a href="../compression/">Smaller, Cheaper Models</a>.
         </p>
 
         <!-- ============ PEFT / LORA ============ -->

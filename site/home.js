@@ -24,8 +24,11 @@ function card(a, { compact = false } = {}) {
   </article>`;
 }
 
-const explainers = ARTICLES.filter((a) => a.kind === "explainer");
-const toolkit = ARTICLES.filter((a) => a.kind === "toolkit");
+// Only published pages are listed; a page joins the grid when its slug is added to READY.
+const live = ARTICLES.filter((a) => READY.has(a.slug));
+const explainers = live.filter((a) => a.kind === "explainer");
+const toolkit = live.filter((a) => a.kind === "toolkit");
+document.querySelectorAll('[data-stat="articles"]').forEach((el) => (el.textContent = live.length));
 document.querySelector("#articles").innerHTML = explainers.map((a) => card(a)).join("");
 document.querySelector("#toolkit-grid").innerHTML = toolkit.map((a) => card(a, { compact: true })).join("");
 
@@ -42,12 +45,13 @@ filters.addEventListener("click", (e) => {
   document.querySelectorAll("#articles .card").forEach((c) => c.classList.toggle("is-hidden", b.dataset.part !== "all" && c.dataset.part !== b.dataset.part));
 });
 
-// 30-day plan links
+// Reading-order links
 document.querySelectorAll(".plan-links").forEach((el) => {
   el.innerHTML = el.dataset.slugs
     .split(" ")
     .map((s) => ARTICLES.find((a) => a.slug === s))
-    .map((a) => (READY.has(a.slug) ? `<a href="${href(a.slug)}">${a.title} →</a>` : `<span class="muted">${a.title}</span>`))
+    .filter((a) => READY.has(a.slug))
+    .map((a) => `<a href="${href(a.slug)}">${a.title} →</a>`)
     .join("");
 });
 

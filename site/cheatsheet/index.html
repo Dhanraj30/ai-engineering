@@ -95,6 +95,24 @@
           <div id="picker"></div>
           <p class="figure-caption">Use <kbd>↑</kbd> <kbd>↓</kbd> to move through the problems. Each answer is the notes' recommendation, word for word.</p>
         </div>
+        <div class="prose">
+          <h3 class="body-header cs-subhead" id="design-checklist">A checklist for designing a whole system</h3>
+          <p class="body-text">
+            For a whole AI system rather than one problem, walk these nine points in order. Each one links a question to
+            the article that answers it.
+          </p>
+          <ol class="list cs-checklist">
+            <li><strong>Requirements and assumptions.</strong> Users, volume, latency and cost targets, what a wrong answer costs. <a href="../fde/">FDE</a></li>
+            <li><strong>Architecture and data flow.</strong> The smallest set of boxes that serves the workflow. <a href="../production/">Production</a></li>
+            <li><strong>Data model, APIs and boundaries.</strong> What each component owns and exposes.</li>
+            <li><strong>Model, retrieval or agent choices.</strong> Prompt, RAG, tools or finetune; workflow or agent. <a href="../prompting/">Prompting</a> · <a href="../rag/">RAG</a> · <a href="../agents/">Agents</a></li>
+            <li><strong>Evaluation and quality thresholds.</strong> A golden dataset and the bar a release must clear. <a href="../evaluation/">Evaluation</a></li>
+            <li><strong>Security, authorisation and tenant isolation.</strong> Enforced in code, not in the prompt. <a href="../agent-systems/">Agents in Production</a></li>
+            <li><strong>Latency, throughput, cost and scaling.</strong> Where the tokens and GPU time go. <a href="../inference/">Inference</a> · <a href="../compression/">Smaller models</a></li>
+            <li><strong>Reliability.</strong> Retries, idempotency, checkpoints and observability. <a href="../agent-systems/">Agents in Production</a></li>
+            <li><strong>Trade-offs and rollout.</strong> The alternatives you rejected, and a staged launch.</li>
+          </ol>
+        </div>
       </section>
 
       <!-- ============ H4 GLOSSARY ============ -->

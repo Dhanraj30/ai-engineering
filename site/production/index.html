@@ -306,6 +306,16 @@
             architecture has to enforce it. OWASP also publishes a separate list focused on agentic applications; for
             autonomous agents, apply both.
           </p>
+          <p class="body-text">
+            The core controls are ordinary security engineering, applied to a new kind of component:
+            <strong>authentication</strong> and server-side <strong>authorisation</strong> on every request and every tool
+            call; <strong>tenant isolation</strong> for documents, caches and memory; <strong>input and output
+            validation</strong>; tool <strong>allowlists</strong> and least privilege; <strong>rate limits</strong>;
+            <strong>secret management</strong> (keys live in a vault, never in context); <strong>audit logs</strong> of
+            decisions and actions that leak no secrets; and <strong>human approval</strong> for sensitive actions. Apply
+            document permissions <em>before</em> content enters the model's context, not after.
+            <a href="../agent-systems/">Agents in Production</a> walks through these checks for an enterprise agent.
+          </p>
           <div class="callout callout--tip">
             <span class="callout-label">Two rules that cover a lot</span>
             Treat model output as untrusted input (validate, escape, sandbox before it reaches a browser, shell or database).

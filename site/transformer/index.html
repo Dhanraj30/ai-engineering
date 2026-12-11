@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Transformer Internals · AIE</title>
+    <meta name="description" content="A visual deep dive into the transformer: positional encodings and RoPE, queries, keys and values, the causal mask, multi-head attention, the residual stream, encoder and decoder families, and mixture of experts." />
+    <meta property="og:title" content="Transformer Internals" />
+    <meta property="og:description" content="Positions, queries and keys, many heads, the residual stream and mixture of experts: one decoder block taken apart, piece by piece." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Transformer Internals</h1>
+        <p class="hero-sub">Positions, queries and keys, many heads, the residual stream and mixture of experts: one decoder block taken apart, piece by piece.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          The guided tour in <a href="../llms/">How Large Language Models Work</a> went like this: text becomes tokens, tokens become
+          vectors, attention lets them look at each other, and a stack of blocks turns all of that into a probability for
+          the next token. This article is the deep dive. We take one decoder block apart and look at each piece closely
+          enough that you could rebuild it.
+        </p>
+        <p class="body-text">
+          Keep one picture in mind, the one at the top of the page. Every position in the input gets its own lane, the
+          <span class="marker">residual stream</span>. A token's vector travels up its lane through every block.
+          <strong>Attention</strong> is the only step where lanes exchange information; the <strong>MLP</strong> works on
+          each lane alone. At the top, the last lane's vector is turned into a score for every token in the vocabulary.
+        </p>
+        <div class="callout callout--oneline">
+          Embed the tokens, add position, run N blocks of attention + MLP that each write into the residual stream, then
+          normalise and unembed into logits.
+        </div>
+        <p class="body-text">
+          The sections follow that path: how position gets in, what queries, keys and values actually compute, why the
+          causal mask exists, what several heads buy you, how a block is wired, the three ways blocks are arranged into
+          models, and how mixture-of-experts models grow huge without getting slow per token.
+        </p>
+
+        <!-- ============ POSITION ============ -->
+        <h2 class="body-header"><span class="marker">Word order has to be put in</span></h2>
+        <p class="body-text">
+          Attention compares every query with every key and returns a weighted sum. Nothing in that calculation knows
+          <em>where</em> a token sits. Shuffle the input and you get exactly the same vectors back, shuffled. So on its
+          own, a transformer cannot tell <span class="chip chip--in">dog bites person</span> from
+          <span class="chip chip--in">person bites dog</span>: same words, same vectors, opposite meaning.
+        </p>
+        <p class="body-text">
+          The fix is to give each token some positional information. The classic way is <strong>absolute</strong>: add a
+          position vector to each token's embedding before the first block. It comes in two flavours.
+        </p>
+        <ul class="list">
+          <li><strong>Learned absolute embeddings</strong>: a table with one trainable vector per position, learned like any other weight (BERT and GPT-2 work this way). Simple, but the table stops at a fixed maximum length; a position past the end has nothing to look up.</li>
+          <li><strong>Sinusoidal encodings</strong>, from the original transformer paper: fixed sine and cosine waves at different frequencies, so every position gets a unique pattern and there is nothing to learn.</li>
+        </ul>
+        <div class="tex-block">PE_{(pos,\,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d}}\right), \qquad PE_{(pos,\,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d}}\right)</div>
+      </div>
+
+      <figure class="figure reveal">
+        <div class="viz-frame viz-frame--scroll" id="order-viz"></div>
+        <div class="viz-controls" id="order-controls"></div>
+        <figcaption class="figure-caption">Same three words, two orders, tiny 4-number vectors (illustrative) and one real attention step. With no positional information, “dog” comes out of attention <b>identical</b> in both sentences. Add either kind of position vector and the two outputs differ.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h3 class="body-header tf-subhead">Rotary embeddings: position as an angle</h3>
+        <p class="body-text">
+          Absolute schemes tell each token <em>where it is</em>. For language, what matters more often is <em>how far
+          apart</em> two tokens are: an adjective next to its noun works the same way at position 5 as at position 5,000.
+          <strong>Rotary positional embeddings</strong> (RoPE) build that in, and they are widely used in decoder-only LLMs.
+        </p>
+        <p class="body-text">
+          RoPE adds nothing to the embedding. Inside every attention layer, it splits each query and key into pairs of
+          numbers, treats each pair as a 2-D arrow, and <strong>rotates</strong> it by an angle proportional to the token's
+          position: position <span class="tex">m</span> turns the arrow by <span class="tex">m\theta</span>. A dot product only
+          cares about the angle <em>between</em> two arrows, so when a query at position <span class="tex">m</span> meets a
+          key at position <span class="tex">n</span>, the score depends on <span class="tex">m - n</span>, not on either
+          position alone.
+        </p>
+        <div class="tex-block">(R_{m\theta}\,q)^{\top}(R_{n\theta}\,k) = q^{\top} R_{(n-m)\theta}\,k, \qquad \theta_i = 10000^{-2i/d}</div>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="rope-viz"></div>
+        <div class="viz-controls" id="rope-controls"></div>
+        <figcaption class="figure-caption">Two of the 2-D pairs inside one query (coral) and one key (magenta). Drag the positions, then press <b>Shift both +4</b>: both arrows turn, the angle between them stays put, and so does the score. Each pair turns at its own speed: fast pairs react to small offsets, slow pairs to large ones. Vectors and frequencies are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Two consequences worth knowing. RoPE touches queries and keys only, never values, so it changes <em>who attends
+          to whom</em>, not what gets passed along. And <strong>long-context behaviour depends on the positional scheme and
+          any scaling method</strong>: positions far beyond the training length produce combinations of angles the model
+          never saw, so context-extension methods rescale the rotation frequencies to map long sequences back onto familiar
+          angles, usually with some extra training.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          You run a transformer with <em>no</em> positional information on “person bites dog”, then on “dog bites person”.
+          What is the same about the two outputs, and why is that fatal for language?
+          <details class="check-answer"><summary>Show a hint</summary>Every word comes out with exactly the same vector in
+          both runs, just listed in a different order, because attention is a weighted sum over a set. The model cannot tell
+          who bit whom. Positional information breaks that symmetry.</details>
+        </div>
+
+        <!-- ============ Q K V ============ -->
+        <h2 class="body-header"><span class="marker">Queries, keys and values, up close</span></h2>
+        <p class="body-text">
+          Every attention layer starts with three learned matrices. Stack the token vectors into a matrix
+          <span class="tex">X</span>, one row per token, and project it three ways:
+        </p>
+        <div class="tex-block">Q = XW_Q, \qquad K = XW_K, \qquad V = XW_V</div>
+        <p class="body-text">
+          A <span class="chip chip--in">query</span> is what a token is looking for, a
+          <span class="chip chip--hidden">key</span> is what each token offers for matching, and a
+          <span class="chip chip--out">value</span> is the information it contributes if attended to. They are three views of
+          the <em>same</em> vectors made by learned projections, not three separate databases. Then:
+        </p>
+        <div class="tex-block">\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^{\top}}{\sqrt{d_k}}\right) V</div>
+        <p class="body-text">
+          Step through it below. The vectors are hand-built so their dimensions have names (“noun”, “verb” and so on), which
+          makes the matching readable. In a real model the dimensions are learned and have no tidy names.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="qkv-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="qkv-viz"></div>
+        <figcaption class="figure-caption">Scaled dot-product attention for one query at a time. Pick a query token, then walk the five steps (or click a word on the left). The small integers are illustrative; <b>d<sub>k</sub> = 3</b>. No mask yet: every token can see every other, as in an encoder.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Three things to take from it. The <strong>score matrix</strong> <span class="tex">QK^{\top}</span> holds one
+          compatibility number for every pair of tokens. <strong>Softmax</strong> turns each row into weights that sum to one
+          across the positions that token may see. And each output is a <strong>blend of values</strong>, so every token
+          leaves the layer carrying a context-aware mix of what it found.
+        </p>
+        <p class="body-text">
+          The <span class="tex">\sqrt{d_k}</span> matters more than it looks: dot products of random vectors grow with their
+          dimension, and large scores push softmax towards a one-hot spike where gradients nearly vanish. The
+          <a href="../llms/#scale-viz">scaling demo in How Large Language Models Work</a> shows the collapse. The score
+          matrix is also why long context is expensive: standard full attention computes <span class="tex">n^2</span> scores
+          for <span class="tex">n</span> tokens, per head, per layer. At 4,096 tokens that is about 16.8 million scores, and
+          doubling the context quadruples it.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          You never build that <span class="tex">n \times n</span> matrix yourself. Kernels such as
+          <strong>FlashAttention</strong> compute exactly the same result in tiles that fit in fast on-chip memory, and
+          during generation the <strong>KV cache</strong> stores every earlier token's keys and values so they are computed
+          only once. Both are covered in <a href="../inference/">Inference Optimization</a>.
+        </div>
+
+        <!-- ============ CAUSAL MASK ============ -->
+        <h2 class="body-header"><span class="marker">The causal mask</span></h2>
+        <p class="body-text">
+          A decoder-only model is trained on next-token prediction at <em>every</em> position at once: one five-token
+          sentence gives five training examples in a single pass. The catch is that the answer for position
+          <span class="tex">t</span> is token <span class="tex">t+1</span>, and that token is sitting right there in the
+          input. Attention could simply look at it.
+        </p>
+        <p class="body-text">
+          The <strong>causal mask</strong> forbids that. Before softmax, every score where the key comes after the query is
+          set to a very large negative number, in effect <span class="tex">-\infty</span>. Since
+          <span class="tex">e^{-\infty} = 0</span>, those positions get exactly zero weight. Token 1 can attend to token 1;
+          token 2 to tokens 1–2; token 3 to tokens 1–3. Drawn as a matrix, the allowed cells form a lower triangle.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="mask-viz"></div>
+        <div class="viz-controls" id="mask-controls"></div>
+        <figcaption class="figure-caption">Rows are queries, columns are keys. Hover a row to see what it may look at. Then switch the mask off: with nothing stopping it, training would teach each row to put its weight on the next token, which is its own answer. Scores are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          The mask also keeps training honest about generation. When the model generates, the future really does not exist
+          yet, so a model that learned to copy from it would have nothing to copy. And because earlier positions never see
+          later ones, appending a token never changes their keys and values, which is exactly what lets a server cache them.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          A decoder-only model is accidentally trained with its causal mask switched off. The training loss looks superb.
+          What happens when you generate text with it, and why?
+          <details class="check-answer"><summary>Show a hint</summary>It learned to read the next token from the input
+          instead of predicting it. During generation that token does not exist yet, so the shortcut is gone and the output
+          is poor. The low loss measured copying, not language modelling.</details>
+        </div>
+
+        <!-- ============ MULTI-HEAD ============ -->
+        <h2 class="body-header"><span class="marker">Many heads, one width</span></h2>
+        <p class="body-text">
+          In <strong>self-attention</strong>, Q, K and V all come from the same sequence, so each token gathers information
+          from the others (subject to the mask). <strong>Multi-head attention</strong> runs several of these in parallel.
+          Each head has its own projection parameters, in practice its own slice of <span class="tex">W_Q</span>,
+          <span class="tex">W_K</span> and <span class="tex">W_V</span>, so each can learn a different relationship: the
+          previous word, a long-range reference, local syntax. The head outputs are concatenated and projected back to the
+          model width by an output matrix <span class="tex">W_O</span>.
+        </p>
+        <div class="tex-block">\text{MultiHead}(X) = \text{Concat}(\text{head}_1, \ldots, \text{head}_h)\,W_O, \qquad d_{\text{head}} = d_{\text{model}} / h</div>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="heads-viz"></div>
+        <div class="viz-controls" id="heads-controls"></div>
+        <figcaption class="figure-caption">Hover any word to make it the query (orange). Four illustrative head patterns over a causal sentence; greyed words are in the future. Then change the head count: the model width stays fixed, so each head gets a thinner slice.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Notice what the head count does <em>not</em> change: the size of the projection matrices. With the width fixed,
+          more heads means narrower heads, so <strong>more heads is not automatically better</strong>; dimensions and
+          compute are constrained, and the split is a design choice. Real models pick it carefully: Llama 2 7B uses 32 heads
+          of 128 dimensions for a width of 4,096.
+        </p>
+
+        <h3 class="body-header tf-subhead">Sharing keys and values: GQA</h3>
+        <p class="body-text">
+          Normally every head has its own keys and values, and during generation all of them are cached for every token in
+          the context. <strong>Grouped-query attention</strong> (GQA) lets a group of query heads share one key/value head.
+          It sits between standard multi-head attention, with separate K/V per query head, and
+          <strong>multi-query attention</strong> (MQA), with one K/V head shared by all.
+        </p>
+        <div class="table-wrap">
+          <table class="table tf-table">
+            <thead>
+              <tr><th>Variant</th><th>Query heads</th><th>K/V heads</th><th>KV cache</th><th>Trade-off</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Multi-head (MHA)</td><td>h</td><td>h</td><td>full size</td><td>The original design; the most memory.</td></tr>
+              <tr><td>Grouped-query (GQA)</td><td>h</td><td>g, 1 &lt; g &lt; h</td><td>h / g × smaller</td><td>The common modern compromise: close to MHA quality, much smaller cache.</td></tr>
+              <tr><td>Multi-query (MQA)</td><td>h</td><td>1</td><td>h × smaller</td><td>Smallest cache; can cost quality.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          For scale: Llama 2 7B, without GQA, caches about 0.5 MB per token; Llama 3 8B, with 8 K/V heads instead of 32,
+          about 128 KB, four times smaller. Quality and efficiency depend on the number of groups and the rest of the model
+          design. The cache arithmetic, and why it decides how many users a GPU can serve, is worked through in
+          <a href="../inference/">Inference Optimization</a>.
+        </p>
+      </div>
+
+      <!-- ============ THE BLOCK (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">One block, end to end</h2>
+          <p class="body-text">
+            Attention and the MLP are the two working parts. What makes a block is the wiring around them: normalisation,
+            residual additions, and the stream that carries every token's vector from the embedding to the logits. Scroll to
+            build one.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="block-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="block-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>The residual stream</h3>
+              <p>Each position starts as its token embedding (plus a position vector, for absolute schemes). That vector, <span class="tex">d_{\text{model}}</span> numbers wide, runs straight up through the whole model. Nothing replaces it: each sublayer <em>reads</em> from it and <em>adds</em> its result back. Elhage et al. describe it as a shared channel that every layer reads from and writes into.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Normalise a copy first</h3>
+              <p>Before attention, a copy of the vector is normalised (LayerNorm, or the cheaper RMSNorm in many modern LLMs) so the sublayer always sees inputs on a stable scale. This is <strong>pre-norm</strong>: the stream itself is left untouched.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Masked multi-head attention</h3>
+              <p>The normalised copy goes through masked multi-head attention. This is the only place where positions exchange information: each token pulls in a weighted mix of earlier tokens' values.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Add it back</h3>
+              <p>The attention output is <strong>added</strong> to the stream: <code>x = x + Attn(Norm(x))</code>. This residual connection gives information and gradients a direct path through the network, which is what keeps stacks dozens of blocks deep trainable.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>Norm, then the MLP</h3>
+              <p>Another normalised copy goes through the <strong>MLP</strong> (the feed-forward network), separately for every position: expand to about 4× the width, apply a nonlinearity (GELU, or a gated SwiGLU variant), project back. Its two matrices hold about <span class="tex">8d^2</span> parameters against attention's <span class="tex">4d^2</span>, so roughly two-thirds of a block's weights live here.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>Add again</h3>
+              <p><code>x = x + MLP(Norm(x))</code>. That is one complete block: attention mixes information across positions, the MLP transforms each position's representation, and both write into the same stream.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">7</span>Stack it N times</h3>
+              <p>A model is the same block repeated with different weights, dozens of times in a large model (a 7B model typically has 32). The stream's width never changes, so every block can read whatever earlier blocks wrote.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">8</span>Final norm, then unembed</h3>
+              <p>After the last block comes one final norm, then the <strong>unembedding</strong>: a matrix that maps the <span class="tex">d_{\text{model}}</span>-wide vector to one score (logit) per vocabulary token. Softmax turns the last position's logits into the next-token distribution. Some models reuse the embedding matrix here (weight tying).</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">9</span>Pre-norm or post-norm?</h3>
+              <p>The original 2017 Transformer normalised <em>after</em> each residual add (post-norm), putting the norm on the stream itself. Most modern LLMs normalise <em>before</em> each sublayer; Xiong et al. showed this keeps gradients better behaved and lets training drop the learning-rate warm-up. Exact ordering varies by architecture, so check the model's code before assuming.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <div class="callout callout--tip">
+            <span class="callout-label">In practice</span>
+            A model's <code>config.json</code> describes this block in a handful of fields. In Llama-style configs,
+            <code>hidden_size</code> is <span class="tex">d_{\text{model}}</span>, <code>num_hidden_layers</code> is N,
+            <code>num_attention_heads</code> and <code>num_key_value_heads</code> give the query and K/V heads (fewer K/V
+            heads means GQA), <code>intermediate_size</code> is the MLP's inner width, and <code>rope_theta</code> is RoPE's
+            base frequency. Those few numbers give you the model's shape before you load a single weight.
+          </div>
+          <div class="callout">
+            <span class="callout-label">Check yourself</span>
+            Without scrolling back, sketch a pre-norm decoder block from input to output. Where are the two residual
+            additions, and which sublayer is the only one that mixes information between positions?
+            <details class="check-answer"><summary>Show a hint</summary>x → norm → masked multi-head attention → add to x →
+            norm → MLP → add to x. Attention is the only step that mixes positions; the MLP works on each position
+            separately.</details>
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ FAMILIES ============ -->
+        <h2 class="body-header"><span class="marker">Three families</span></h2>
+        <p class="body-text">Blocks can be arranged three ways, and the choice shows up in what a model is good at.</p>
+        <ul class="list">
+          <li><strong>Encoder-only</strong>: bidirectional attention with no mask, so every token sees the whole input. Trained to fill in masked tokens, it produces a contextual vector per token: good for classification, embeddings and retrieval (BERT).</li>
+          <li><strong>Decoder-only</strong>: causal attention, trained on next-token prediction. The default for text generation (GPT, Llama, Mistral, Gemini).</li>
+          <li><strong>Encoder–decoder</strong>: an encoder reads the input in both directions; a decoder writes the output causally and, in every block, also attends to the encoder's outputs. Useful for sequence-to-sequence tasks such as translation (T5, and the original 2017 Transformer).</li>
+        </ul>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="families-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="families-viz"></div>
+        <figcaption class="figure-caption">Switch families and hover the tokens. The grids show who may attend to whom. In the encoder–decoder, the thick curves leaving the decoder are <b>cross-attention</b>: the French word being written queries the English source. Weights are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          That extra sublayer is <strong>cross-attention</strong>. In self-attention, Q, K and V come from the same sequence.
+          In cross-attention, Q comes from one sequence and K and V from another: the decoder's states ask the questions and
+          the encoded source supplies what can be read. Translation is the clean example. Multimodal models use the same
+          mechanism when text representations attend to image or audio features.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          A translation model is about to write the French word for “bites”. In the decoder's cross-attention, which
+          sequence supplies the queries, and which supplies the keys and values?
+          <details class="check-answer"><summary>Show a hint</summary>Queries come from the decoder: the French written so
+          far, asking what it needs next. Keys and values come from the encoder's outputs over the English source, what is
+          available to read. The weights should land mostly on “bites”.</details>
+        </div>
+
+        <!-- ============ MOE ============ -->
+        <h2 class="body-header"><span class="marker">Mixture of experts</span></h2>
+        <p class="body-text">
+          The MLP holds most of a block's parameters, and in a dense model every token pays for all of them. A
+          <strong>mixture-of-experts</strong> (MoE) layer replaces that single MLP with several <strong>expert</strong> MLPs
+          and a small <strong>router</strong>. For each token, the router scores every expert, keeps the top
+          <span class="tex">k</span>, and the layer's output is the gate-weighted sum of just those experts' outputs. The
+          rest of the block, attention included, is unchanged.
+        </p>
+        <div class="tex-block">y = \sum_{i \,\in\, \text{top-}k} g_i(x)\,E_i(x)</div>
+        <p class="body-text">
+          Here <span class="tex">E_i</span> is expert <span class="tex">i</span> and <span class="tex">g_i</span> its gate:
+          the router's softmax score, renormalised over the chosen experts.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="moe-viz"></div>
+        <div class="viz-controls" id="moe-controls"></div>
+        <figcaption class="figure-caption">Tokens stream through one MoE layer; the router's top choices light up and only those experts run. Change top-k and watch active parameters move while total parameters stay put. Switch to a <b>skewed</b> router to see a few experts overflow their capacity while others sit idle. Sizes, capacity and router behaviour are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          So <strong>total parameters and active parameters are different quantities</strong>. Total sets the memory you
+          need: every expert must be loaded, because the next token may pick any of them. Active sets the compute per token.
+          That is how an MoE model can carry far more parameters than a dense model with the same per-token cost. Mixtral
+          8×7B, for example, routes each token to 2 of its 8 experts in every layer.
+        </p>
+        <p class="body-text">
+          The catch is the router. Nothing forces it to spread tokens evenly, and imbalance feeds itself: favoured experts
+          train faster and get picked even more. Training therefore adds a <strong>load-balancing loss</strong> that rewards
+          even use, and implementations cap each expert at a <strong>capacity</strong>; tokens over the cap are rerouted or
+          dropped from that layer, passing through on the residual stream. Serving is harder too. Experts are often spread
+          across GPUs (expert parallelism), so every MoE layer shuffles tokens between devices and back, and an overloaded
+          expert makes its GPU the bottleneck. MoE can improve compute efficiency, but it adds serving and communication
+          complexity.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          When you compare models, read both numbers. Total parameters tell you how much GPU memory the weights need;
+          active parameters tell you roughly how much compute each token costs. An MoE model can be cheap per token and still
+          need several GPUs just to hold it.
+        </div>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          An MoE layer has 8 equally sized experts and routes each token to 2. What fraction of the layer's expert weights
+          does one token use, and what fraction must sit in GPU memory?
+          <details class="check-answer"><summary>Show a hint</summary>A quarter per token (2 of 8), but all of it in memory,
+          because the next token may choose different experts. That gap is the difference between active and total
+          parameters.</details>
+        </div>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>The block in eight lines</span></div>
+          <ol>
+            <li>Attention is order-blind, so position is added. Learned absolute and sinusoidal add a vector per position; RoPE rotates q and k so scores depend on the offset <span class="tex">m - n</span>.</li>
+            <li><span class="tex">Q = XW_Q,\ K = XW_K,\ V = XW_V</span>; attention <span class="tex">= \text{softmax}(QK^{\top}/\sqrt{d_k})\,V</span>. Rows sum to 1; full attention costs grow with <span class="tex">n^2</span>.</li>
+            <li>Causal mask: <span class="tex">-\infty</span> above the diagonal before softmax, so no position can read the token it is trained to predict.</li>
+            <li>Multi-head: <span class="tex">h</span> heads of width <span class="tex">d_{\text{model}}/h</span>, concatenated, then <span class="tex">W_O</span>. More heads is a split, not automatically better.</li>
+            <li>GQA: groups of query heads share K/V heads, shrinking the KV cache by the grouping factor; MQA shares one.</li>
+            <li>Pre-norm block: <span class="tex">x + \text{Attn}(\text{Norm}(x))</span>, then <span class="tex">x + \text{MLP}(\text{Norm}(x))</span>; MLP expands about 4×. Stack N, final norm, unembed to logits.</li>
+            <li>Encoder-only (bidirectional, BERT), decoder-only (causal, GPT/Llama), encoder–decoder (cross-attention: Q from the decoder, K and V from the encoder; T5).</li>
+            <li>MoE: a router picks the top-k experts per token. Total ≠ active parameters; watch load balance, capacity and serving complexity.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 2.</li>
+          <li>Vaswani et al., "Attention Is All You Need", 2017.</li>
+          <li>Su et al., "RoFormer: Enhanced Transformer with Rotary Position Embedding", 2021.</li>
+          <li>Xiong et al., "On Layer Normalization in the Transformer Architecture", 2020.</li>
+          <li>Zhang and Sennrich, "Root Mean Square Layer Normalization", 2019.</li>
+          <li>Shazeer, "GLU Variants Improve Transformer", 2020.</li>
+          <li>Elhage et al., "A Mathematical Framework for Transformer Circuits", Anthropic, 2021.</li>
+          <li>Devlin et al., "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding", 2018.</li>
+          <li>Raffel et al., "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer" (T5), 2019.</li>
+          <li>Shazeer, "Fast Transformer Decoding: One Write-Head is All You Need" (multi-query attention), 2019.</li>
+          <li>Ainslie et al., "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints", 2023.</li>
+          <li>Shazeer et al., "Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer", 2017.</li>
+          <li>Fedus, Zoph and Shazeer, "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity", 2021.</li>
+          <li>Jiang et al., "Mixtral of Experts", 2024.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

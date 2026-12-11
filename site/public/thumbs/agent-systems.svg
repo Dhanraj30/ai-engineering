@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.flow{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-16}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<path d="M290 112 V230 M400 112 V230 M510 112 V230" class="t flow" stroke-dasharray="8 8"/>
+     <path d="M115 230 V200 Q115 150 290 140" class="t flow" fill="none" stroke-dasharray="8 8"/>
+     <path d="M685 230 V200 Q685 150 510 140" class="t flow" fill="none" stroke-dasharray="8 8"/>
+     <ellipse cx="400" cy="112" rx="120" ry="18" fill="#7ce8f4" class="s"/>
+     <path d="M280 60 V112 A120 18 0 0 0 520 112 V60" fill="#7ce8f4" class="s"/>
+     <ellipse cx="400" cy="60" rx="120" ry="18" fill="#7ce8f4" class="s"/>
+     <text x="400" y="100" font-size="18" text-anchor="middle" letter-spacing="1">CHECKPOINTS</text>
+     <rect x="40" y="230" width="150" height="70" rx="6" fill="#d4dada" class="s"/><text x="115" y="272" font-size="18" text-anchor="middle" letter-spacing="1">PENDING</text><path d="M192 265 H226" class="s"/><path d="M218 257 L228 265 L218 273" class="t" fill="none"/><rect x="230" y="230" width="150" height="70" rx="6" fill="#ffdf50" class="s"/><text x="305" y="272" font-size="18" text-anchor="middle" letter-spacing="1">RUNNING</text><path d="M382 265 H416" class="s"/><path d="M408 257 L418 265 L408 273" class="t" fill="none"/><rect x="420" y="230" width="150" height="70" rx="6" fill="#f46ebb" class="s"/><text x="495" y="272" font-size="18" text-anchor="middle" letter-spacing="1">APPROVAL</text><path d="M572 265 H606" class="s"/><path d="M598 257 L608 265 L598 273" class="t" fill="none"/><rect x="610" y="230" width="150" height="70" rx="6" fill="#38ef7d" class="s"/><text x="685" y="272" font-size="18" text-anchor="middle" letter-spacing="1">DONE</text>
+     <rect x="230" y="380" width="150" height="62" rx="6" fill="#ffad97" class="s"/><text x="305" y="418" font-size="18" text-anchor="middle" letter-spacing="1">FAILED</text>
+     <path d="M285 300 V378" class="s"/><path d="M335 378 Q370 340 340 302" class="t" fill="none" stroke-dasharray="6 6"/>
+     <text x="420" y="350" font-size="16" letter-spacing="1">RETRY FROM CHECKPOINT</text>
+     <g><circle r="13" fill="#df2a5d" class="t"/><animateMotion dur="6s" repeatCount="indefinite" path="M115 265 H685"/></g>
+</svg>

@@ -146,7 +146,7 @@
           <li><strong>Specify the output format</strong>: a JSON schema, a markdown table, XML tags. Use delimiters such as <code>&lt;document&gt;…&lt;/document&gt;</code> to separate instructions from data.</li>
           <li><strong>Provide sufficient context</strong>: reference documents, definitions, user data. Restrict the model to that context when facts matter.</li>
           <li><strong>Break complex tasks into subtasks</strong>, such as classify intent → retrieve → answer → check. Each step is easier to debug and evaluate, easy steps can run on cheaper models, and steps can run in parallel. The price is more calls and more latency.</li>
-          <li><strong>Give the model time to think</strong>: ask for step-by-step reasoning (chain-of-thought) or a plan before the answer. With reasoning models, allot a thinking budget. Hide the intermediate reasoning from end users when appropriate.</li>
+          <li><strong>Give the model time to think</strong>: ask for step-by-step reasoning (chain-of-thought) or a plan before the answer. With reasoning models, allot a thinking budget. Hide the intermediate reasoning from end users when appropriate. A plausible reasoning trace is not proof: steps can still be wrong, so for arithmetic and high-stakes decisions ask for verifiable pieces (calculations run by a tool, quoted evidence, structured steps) and check those.</li>
           <li><strong>Iterate systematically</strong>: change one thing at a time, measure on your eval set, keep a log.</li>
           <li><strong>Version and organise prompts</strong>: keep them in files or a prompt registry rather than scattered through code, version them with metadata (model, date, eval score), and test them in CI.</li>
         </ol>

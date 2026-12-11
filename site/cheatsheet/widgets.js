@@ -1,6 +1,6 @@
 // H2 number tiles (with a quiz mode), H3 decision picker and H4 glossary.
 import { NUMBERS, DECISIONS, GLOSSARY } from "./data.js";
-import { TOPICS } from "../interview/qa.js";
+import { TOPICS } from "../interview/questions.js";
 import { articleBySlug } from "../shared/js/articles.js";
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

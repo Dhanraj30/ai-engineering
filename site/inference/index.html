@@ -390,6 +390,13 @@
             </tbody>
           </table>
         </div>
+        <p class="body-text">
+          These are infrastructure for <em>serving</em> a model behind an API: not training methods and not agent
+          frameworks. Real performance depends on the model, GPU, quantisation and workload, so benchmark your own traffic
+          for throughput, time to first token, inter-token latency and memory. To serve less model in the first place,
+          see <a href="../compression/">Smaller, Cheaper Models</a>; for how a mixture-of-experts router picks experts,
+          see <a href="../transformer/">Transformer Internals</a>.
+        </p>
 
         <!-- ============ COST ============ -->
         <h2 class="body-header"><span class="marker">Cutting the bill</span></h2>

@@ -176,6 +176,13 @@
       </figure>
 
       <div class="prose">
+        <p class="body-text">
+          Step 3 is where safety lives. The model only <em>requests</em> a call; before running it, your code validates the
+          arguments against the schema and your business rules, and checks on the server that <em>this user</em> may do
+          <em>this action</em>. Tools with side effects (refunds, record updates, emails) should take an
+          <strong>idempotency key</strong>, so a retry after a timeout cannot refund twice, and should handle timeouts and
+          ambiguous outcomes explicitly.
+        </p>
         <h3 class="body-header ag-subhead">Design tools for a model to use</h3>
         <p class="body-text">
           A model only knows a tool through its definition and whatever the tool sends back. Designing that surface, sometimes
@@ -282,6 +289,15 @@
           <li><strong>How to resolve contradictions.</strong> Newer facts override older ones: "I moved to Berlin" replaces the old city.</li>
           <li><strong>Privacy.</strong> Memory is stored personal data. Users should be able to see and delete what is kept about them.</li>
         </ul>
+        <p class="body-text">
+          Long-term memory is often split further, borrowing terms from psychology: <strong>episodic</strong> memory
+          (what happened: past sessions and tasks), <strong>semantic</strong> memory (facts: "prefers metric units") and
+          <strong>procedural</strong> memory (how to do things: learned instructions and workflows). Whatever the
+          labels, keep one distinction straight: <em>memory</em> is what you have stored; <em>context</em> is what you
+          select from it for this one call. Every lookup must be scoped to the user and tenant, so one customer's memories
+          can never reach another customer's session. <a href="../agent-systems/">Agents in Production</a> covers memory
+          governance, durable execution and multi-agent systems.
+        </p>
 
         <!-- ============ FAILURE AND EVALUATION ============ -->
         <h2 class="body-header"><span class="marker">How agents fail, and how to measure it</span></h2>

@@ -338,6 +338,12 @@
           them separately.
         </p>
         <p class="body-text">
+          Typical metrics per layer: for <strong>retrieval</strong>, Recall@K, Precision@K, MRR and NDCG; for
+          <strong>generation</strong>, faithfulness to the sources, relevance, completeness and citation correctness; for
+          <strong>agents</strong>, task success, tool selection, argument accuracy, policy compliance and recovery after a
+          failed step. Prefer deterministic checks wherever they exist and keep human review for subjective quality.
+        </p>
+        <p class="body-text">
           <strong>Step 2: write an evaluation guideline.</strong> Define what good and bad look like, with examples; specify
           scoring rubrics; and tie each metric to a business metric (“factual consistency ≥ 95% is required before automating
           replies”).
@@ -345,7 +351,7 @@
         <p class="body-text"><strong>Step 3: define methods and data.</strong></p>
         <ul class="list">
           <li>Choose a method per criterion: exact, judge, human, or user feedback.</li>
-          <li>Build an evaluation set: start with <strong>50–100 hand-labelled realistic examples</strong>; grow it from production failures.</li>
+          <li>Build an evaluation set, often called a <strong>golden dataset</strong>: start with <strong>50–100 hand-labelled realistic examples</strong>, including edge cases; grow it from production failures and keep it maintained.</li>
           <li><strong>Slice results</strong> by user type, language, topic and input length. Averages hide failures.</li>
           <li>Ensure enough samples for statistical confidence; compare versions with bootstrap confidence intervals.</li>
           <li>Evaluate the evaluation: check judge–human agreement and run-to-run consistency.</li>

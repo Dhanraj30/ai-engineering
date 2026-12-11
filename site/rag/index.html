@@ -183,6 +183,13 @@
           Notice also how the query and chunks were embedded <em>separately</em>: this is a <strong>bi-encoder</strong>,
           and it is what makes dense search fast, because every chunk vector can be computed once at indexing time.
         </p>
+        <p class="body-text">
+          Cosine is not the only measure. Vector databases also offer the <strong>dot product</strong>, which rewards
+          longer vectors as well as matching direction, and <strong>Euclidean distance</strong>, the straight-line gap
+          between two points. When vectors are normalised to length 1, all three rank neighbours the same way. Use the
+          metric (and normalisation) your embedding model was trained for, and remember that the nearest vector is a
+          semantic <em>candidate</em>, not proof of relevance and not a permission check.
+        </p>
 
         <!-- ============ SPARSE + HYBRID ============ -->
         <h2 class="body-header"><span class="marker">Keywords, meaning, or both</span></h2>

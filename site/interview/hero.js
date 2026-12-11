@@ -2,7 +2,7 @@
 // then sorted onto the "review again" or "knew it" pile, exactly the loop the
 // flashcard widget below runs.
 import { d3, svgIn, C, whileVisible, reducedMotion, sleep } from "../shared/js/viz.js";
-import { TOPICS } from "./qa.js";
+import { TOPICS } from "./questions.js";
 import { SHORT } from "./deck.js";
 
 const TONES = { F1: C.peach, F2: C.banana, F3: C.magenta, F4: C.cyan, F5: C.orange, F6: C.pink, F7: C.mint, F8: C.salmon, F9: C.mist, F10: C.coral };
@@ -86,7 +86,7 @@ export function mountHero(sel) {
     .attr("x", STACK.x)
     .attr("y", 50)
     .attr("text-anchor", "middle")
-    .text("130 questions · 10 topics");
+    .text(`${TOPICS.reduce((n, t) => n + t.questions.length, 0)} questions · ${TOPICS.length} topics`);
 
   const topG = svg.append("g");
 

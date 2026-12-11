@@ -56,7 +56,9 @@
           <span class="chip chip--hidden">believ</span> <span class="chip chip--out">able</span>. The most common
           algorithm, <strong>Byte-Pair Encoding (BPE)</strong>, starts from single characters and repeatedly merges the most
           frequent adjacent pair in its training text. Frequent words end up as a single token; rare words are spelled out
-          from smaller pieces.
+          from smaller pieces. Other tokenizers, such as the <strong>unigram language-model</strong> method in
+          SentencePiece, start from a large vocabulary and prune it instead, but the result is the same kind of sub-word
+          vocabulary. Many modern tokenizers work on bytes, so no input is ever out of vocabulary.
         </p>
         <p class="body-text">
           The tokenizer below is a real BPE, trained in your browser on a small English corpus. Step through how it
@@ -80,6 +82,11 @@
           training data is English, so lower-resource languages are split more finely: the same sentence costs more tokens,
           more money and more latency. Tokenization also explains classic odd failures, like miscounting the letters in a
           word (the model never saw the letters) or slipping on arithmetic with long numbers.
+        </p>
+        <p class="body-text">
+          Every model family ships its own tokenizer, so the same text can be a different number of tokens on two models,
+          and therefore a different price and a different share of the context window. Always count with the tokenizer
+          of the model you will call, and set explicit budgets for instructions, retrieved context, history and output.
         </p>
 
         <!-- ============ TRANSFORMER ============ -->
@@ -177,6 +184,12 @@
           attention</strong> (MQA, GQA) share keys and values across heads to shrink the KV cache that dominates inference
           memory. And <strong>state-space models</strong> such as Mamba, plus hybrids, offer linear-time alternatives to
           attention for very long sequences.
+        </p>
+        <p class="body-text">
+          For the full mechanics (positional encodings and RoPE, multi-head attention, the residual stream inside one
+          block, encoder–decoder models with cross-attention, and how an MoE router works), read
+          <a href="../transformer/">Transformer Internals</a>. For models that also take images, audio and video, read
+          <a href="../multimodal/">Multimodal AI</a>.
         </p>
 
         <!-- ============ SCALE ============ -->

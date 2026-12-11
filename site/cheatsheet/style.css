@@ -878,3 +878,15 @@ mark {
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   }
 }
+
+/* ---------- H3 add-on: system-design checklist ---------- */
+.cs-subhead {
+  margin-top: 3rem;
+  font-size: 1.35rem;
+}
+
+.cs-checklist a {
+  margin-left: 0.3em;
+  font-size: 0.88em;
+  white-space: nowrap;
+}
