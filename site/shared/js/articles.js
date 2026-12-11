@@ -202,4 +202,4 @@ export function neighbours(slug, count = 3) {
 }
 
 /** Pages that are built and linkable. The rest are left out of the home grid, reading order and footers. */
-export const READY = new Set(["ai-engineering", "llms", "transformer", "multimodal", "evaluation", "prompting", "rag", "agents", "finetuning", "inference", "production", "fde", "interview", "projects", "cheatsheet"]);
+export const READY = new Set(["ai-engineering", "llms", "transformer", "multimodal", "evaluation", "prompting", "rag", "agents", "agent-systems", "finetuning", "inference", "production", "fde", "interview", "projects", "cheatsheet"]);

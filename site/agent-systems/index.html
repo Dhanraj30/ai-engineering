@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agents in Production · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of running AI agents in production: the architecture around the model, durable execution with checkpoints and idempotent actions, retries and circuit breakers, subagents and multi-agent patterns, governed memory and tenant isolation, and securing tool calls." />
+    <meta property="og:title" content="Agents in Production" />
+    <meta property="og:description" content="Design an agent as a reliable distributed workflow with an LLM decision component: state machines, checkpoints, idempotency keys, circuit breakers, multi-agent trade-offs, memory per tenant and server-side checks on every tool call." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Agents in Production</h1>
+        <p class="hero-sub">Workers crash, tools time out, and every customer's data has to stay their own. Running an agent for real means designing it as a reliable workflow with a model making the decisions inside it.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          The previous article, <a href="../agents/">Agents, Tools &amp; MCP</a>, ends with a working loop: the model thinks, calls a tool, reads the
+          result and goes round again until the job is done. That loop is the easy part. This article picks up where that one
+          stops: what it takes to run the loop <strong>reliably, at scale</strong>, for thousands of users at once, when
+          processes die halfway through a refund, a dependency starts failing and two customers' data sit in the same database.
+        </p>
+        <p class="body-text">
+          The hero above is the whole idea in one picture. The model sits <em>inside</em> an orchestrator. It proposes the next
+          step; the application decides whether that step is allowed, runs it through an execution service, and saves a
+          <span class="marker">checkpoint</span> after every step so nothing is lost if the process dies. The example is an
+          illustrative refund task, the same one followed through the ReAct loop in the previous article.
+        </p>
+
+        <!-- ============ WORKFLOW WITH A MODEL INSIDE ============ -->
+        <h2 class="body-header"><span class="marker">A workflow with a model inside</span></h2>
+        <p class="body-text">
+          An <strong>AI agent</strong> is a system that pursues a goal using a model, instructions, tools, state and execution
+          logic. The split of responsibilities is the important part: the model may <em>propose</em> actions, while the
+          surrounding application controls permissions, retries, state transitions and side effects.
+        </p>
+        <p class="body-text">That gives a production agent seven core components:</p>
+        <ul class="list">
+          <li><strong>Model</strong>: decides the next step from the goal and what has happened so far.</li>
+          <li><strong>Controller</strong>: the orchestration code that runs the loop and enforces its rules.</li>
+          <li><strong>Tools</strong>: the actions it can request.</li>
+          <li><strong>State</strong>: where the task is, what has been done, what each step returned.</li>
+          <li><strong>Memory</strong>: what is kept across steps and sessions.</li>
+          <li><strong>Policies</strong>: permissions, approval rules, budgets.</li>
+          <li><strong>Observability</strong>: traces of every decision and action.</li>
+        </ul>
+        <p class="body-text">
+          Two things have to be defined before the first run: what <strong>success</strong> looks like and when to
+          <strong>stop</strong>. Then give every run budgets for time, tokens, iterations and tool calls, so a confused model
+          cannot keep going indefinitely.
+        </p>
+        <div class="callout callout--oneline">
+          Design the agent as a reliable distributed workflow with an LLM decision component.
+        </div>
+        <p class="body-text">
+          Agentic behaviour is worth having only when dynamic decisions improve the workflow enough to justify the complexity.
+          Use deterministic steps for the predictable parts, bound the autonomy with permissions and budgets, and require human
+          approval for irreversible or high-impact actions. A sales-analysis agent, for example, may query data, compute
+          metrics, create charts, validate the results and draft a report, but the query runs against a read-only replica and
+          the report is a draft until someone sends it.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          A rules engine already routes 90% of your invoices correctly. When would replacing it with an agent be the right
+          call, and when would it be the wrong one?
+          <details class="check-answer"><summary>Show a hint</summary>An agent earns its place when the next step genuinely
+          depends on what earlier steps found: messy inputs, many possible paths, judgement calls. If the routes are stable and
+          high-confidence, rules are cheaper, faster, testable and predictable. A common middle ground: keep the rules for the
+          90% and send only the cases they cannot handle to an agent, behind approval.</details>
+        </div>
+
+        <!-- ============ ARCHITECTURE ============ -->
+        <h2 class="body-header"><span class="marker">The production architecture</span></h2>
+        <p class="body-text">
+          A production agent typically has eleven parts around the model: an API gateway, authentication, an orchestrator, a
+          model interface, a state machine, a tool registry, an execution service, a memory and state store, approval gates,
+          response validation and observability. Each one exists because something specific goes wrong without it. Click a
+          component.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="arch-viz"></div>
+        <div class="as-info" id="arch-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">The eleven components, with the client, model provider and business systems outside them (dashed). The request path runs right and down; the response comes back through validation. Click or tab to any component to see what it does and what breaks without it.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Look at where the model sits: behind the model interface, talking only to the orchestrator. It never holds a
+          credential, never reaches a business system and never decides on its own whether an action is allowed. The
+          <a href="../production/">LLM in Production</a> article covers the gateway, caches, guardrails and monitoring that
+          every LLM application shares; the rest of this article is about the parts that are specific to agents.
+        </p>
+        <div class="callout callout--oneline">
+          Separate the model's proposed action from the application's authorised execution.
+        </div>
+
+        <!-- ============ DURABLE EXECUTION ============ -->
+        <h2 class="body-header"><span class="marker">Durable execution: surviving a crash</span></h2>
+        <p class="body-text">
+          An agent task can run for minutes, or for days if it waits for a person to approve something. Over that long, the
+          process running it <em>will</em> die sometimes: a deploy, an out-of-memory kill, a lost machine. If the task's progress
+          lived only in that process's memory, it is gone, and you cannot tell whether the refund step ran.
+        </p>
+        <p class="body-text">
+          <strong>Durable execution</strong> persists progress so a workflow can resume after a process failure.
+          <strong>Checkpoints</strong> record each completed step and its relevant outputs. Four habits make it work:
+        </p>
+        <ul class="list">
+          <li><strong>Explicit states</strong>: <code>pending</code>, <code>running</code>, <code>waiting_for_approval</code>, <code>completed</code>, <code>failed</code>, with only legal transitions between them.</li>
+          <li><strong>Persist tool results and checkpoints</strong> after each step, so a new worker can replay from the store instead of re-running the tools.</li>
+          <li><strong>Make side effects idempotent</strong>, so a step that runs twice has the effect of running once.</li>
+          <li><strong>Handle cancellation and timeouts</strong>: a task can be stopped cleanly, and a step that hangs is not allowed to hang forever.</li>
+        </ul>
+        <p class="body-text">
+          Run the task below, then press <b>Crash the worker</b> at any moment. A fresh worker picks the task up from the last
+          checkpoint. Then try the nasty case: crash it while the refund is in flight, with the idempotency key off and then on.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="durable-viz"></div>
+        <div class="viz-controls" id="durable-controls"></div>
+        <div class="as-log" id="durable-log" aria-live="polite"></div>
+        <figcaption class="figure-caption">An illustrative six-step refund task (order, amounts and IDs are made up). Checkpoints are written after each step. In step 4 there is a window between the payment provider doing the refund and the worker recording it: crash there to see why side effects need idempotency keys.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Notice three things. A crash costs only the step in progress, never the steps before it. While the task waits for
+          approval, <em>no worker is holding it</em>: it is parked in the store, so a wait of three days costs nothing. And the
+          dangerous moment is not the crash itself but the <strong>ambiguous outcome</strong>: the request left, the response
+          never came back, and the new worker cannot know whether the money moved.
+        </p>
+        <p class="body-text">
+          An <strong>idempotency key</strong> resolves that ambiguity on the other side. The worker sends a unique key with the
+          request; the provider stores the result of the first request made with that key and returns the same result for any
+          retry, instead of performing the operation again. Stripe's API, for instance, works this way, and rejects a retry
+          whose parameters differ from the original.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          The key must belong to the <em>logical step</em>, not to the attempt. Generate it once (or derive it from the task
+          and step IDs) and write it to the checkpoint store <em>before</em> making the call. A key generated fresh on each
+          attempt deduplicates nothing. Don't build keys from personal data such as email addresses. For tools that cannot
+          accept a key, check before acting ("does a refund for this order already exist?") and record the answer.
+        </div>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          A long-running agent's worker crashes halfway through a task. How do you make the task resume, and what stops it
+          from repeating work it has already done?
+          <details class="check-answer"><summary>Show a hint</summary>Keep the task's state in a durable store, with explicit
+          states and a checkpoint (plus tool results) after every step. A worker holds a lease with heartbeats; when the
+          heartbeats stop, the lease expires and another worker picks the task up, replays completed steps from the
+          checkpoints and continues from the first unfinished one. Side-effecting steps carry idempotency keys, so a step that
+          was in flight during the crash can be retried safely. Add timeouts and cancellation so a stuck task can be stopped.</details>
+        </div>
+
+        <!-- ============ ORCHESTRATION & ROUTING ============ -->
+        <h2 class="body-header"><span class="marker">Orchestration and routing</span></h2>
+        <p class="body-text">
+          Two words that get blurred. <strong>Orchestration</strong> controls the order, state and execution of model calls,
+          agents and tools: retries, timeouts, fallbacks, parallelism, checkpoints and approvals. <strong>Routing</strong>
+          chooses which model, tool, agent or workflow handles a request.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Routing method</th><th>How it decides</th><th>Use it when</th></tr></thead>
+            <tbody>
+              <tr><td>Rule-based</td><td>Explicit conditions: request type, customer tier, field values</td><td>The routes are stable and you can be confident in them</td></tr>
+              <tr><td>Classifier or LLM</td><td>A model labels the request</td><td>Requests vary in complexity or modality</td></tr>
+              <tr><td>Embedding-based</td><td>Nearest example route in embedding space</td><td>Many routes, described by example requests</td></tr>
+              <tr><td>Capability, latency, cost</td><td>Pick the cheapest or fastest model that can do the job</td><td>Easy and hard requests share one entry point</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          Keep the routing decision separate from workflow execution and state management: a router that also retries, stores
+          state and executes tools is hard to test and harder to change. (The <a href="../production/">production</a> article
+          shows a model router and gateway in action.)
+        </p>
+
+        <h3 class="body-header as-subhead">When a tool keeps failing</h3>
+        <p class="body-text">
+          A classic production failure: a dependency goes down, the tool returns errors, and the model, trying to be helpful,
+          calls it again. And again. Each pass costs a model call, the transcript grows, and the failing service gets hammered
+          while it tries to recover. The defences live in the orchestrator, not in the prompt:
+        </p>
+        <ul class="list">
+          <li><strong>Retries with exponential backoff and jitter</strong>: wait 1 s, then 2 s, then 4 s…, each time with some randomness so that many clients don't retry in lockstep. Cap the attempts.</li>
+          <li><strong>A circuit breaker</strong>: after <span class="tex">N</span> consecutive failures it <em>opens</em> and fails calls fast without touching the dependency. After a cool-down it goes <em>half-open</em> and lets one trial call through: success closes it, failure opens it again.</li>
+          <li><strong>A fallback</strong>: cached data marked as stale, another provider, a simpler path, or a hand-off to a person.</li>
+          <li><strong>Budgets</strong>: maximum iterations, tokens and a deadline per task, so the run stops even if every other defence is misconfigured.</li>
+        </ul>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="resil-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="resil-viz"></div>
+        <div class="as-log" id="resil-log" aria-live="polite"></div>
+        <figcaption class="figure-caption">An illustrative agent that needs one stock check from a tool that is already failing. All timings, caps and costs are illustrative, and each pass round the loop costs a little more because the transcript grows. Start with guards off, then turn them on; then try the short outage and watch the half-open trial call notice the recovery.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          With guards off, nothing ever tells the loop to stop: it ends only when the tool comes back, and on the long outage it
+          is still burning tokens when the chart runs out. With guards on, the backoff spaces the first retries out, the breaker
+          stops the agent reaching the broken service at all, the fallback gives it something to work with, and the iteration
+          cap ends the run with a stale-but-labelled answer and a hand-off. On the short outage both runs finish at about the
+          same moment, but the guarded one sends far fewer calls at a service that is trying to recover. Now open the breaker
+          after only two failures: its first trial call comes too early, it reopens, and the budget runs out before the next
+          trial. Thresholds, cool-downs and budgets have to be tuned together.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          Your agent called the same failing tool 40 times in one conversation. List the controls that would have stopped it,
+          and say where each one lives.
+          <details class="check-answer"><summary>Show a hint</summary>In the orchestrator and execution service, not the
+          prompt: a retry limit with exponential backoff and jitter; a circuit breaker per dependency that fails fast while it
+          is open; a fallback (cached data, another provider, escalation); per-task budgets for iterations, tool calls, tokens
+          and wall-clock time; and an error message the model can act on ("unavailable, do not retry, cached value attached")
+          rather than a bare stack trace. Alert on breaker trips so a person hears about the outage.</details>
+        </div>
+
+        <!-- ============ SUBAGENTS & MULTI-AGENT ============ -->
+        <h2 class="body-header"><span class="marker">Subagents and multi-agent systems</span></h2>
+        <p class="body-text">
+          A <strong>subagent</strong> is a specialised agent that a parent agent or orchestrator delegates a bounded task to. A
+          research agent gathers sources, an analysis agent compares them, a report agent writes the result. Delegation works
+          when the subtask has a <strong>clear contract</strong> and can be checked independently, so give every subagent:
+        </p>
+        <ul class="list">
+          <li><strong>Clear inputs</strong>: the objective and the context it needs, and nothing it doesn't.</li>
+          <li><strong>Clear outputs</strong>: a format the parent can validate before combining.</li>
+          <li><strong>Its own permissions</strong>: only the tools its subtask needs.</li>
+          <li><strong>Its own budget</strong>: steps, tokens and time.</li>
+        </ul>
+        <p class="body-text">
+          Use subagents for separable tasks that need specialised tools or a clean context of their own. Validate their
+          outputs before combining them, and watch for unnecessary delegation and duplicated work: two subagents searching for
+          the same thing cost twice and agree with each other for free.
+        </p>
+        <p class="body-text">
+          A <strong>multi-agent system</strong> uses several agents that coordinate toward a shared goal. Common patterns are
+          supervisor, sequential, parallel, hierarchical, collaborative (agents sharing a common workspace) and debate. More
+          agents add communication, synchronisation, cost and new failure modes. They do not automatically improve quality. Pick
+          a pattern and compare it with a single agent.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="multi-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="multi-viz"></div>
+        <div class="as-meters" id="multi-meters" aria-live="polite"></div>
+        <div class="as-info" id="multi-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">Each dot is a message between agents. The meters compare each pattern with a single agent on the same task; their levels are illustrative, not measured. Coordination overhead counts the handoffs, merges and rounds that do no work on the task itself.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Real numbers bear the meters out. Describing its multi-agent research system, Anthropic reports that agents typically
+          use about 4× the tokens of a chat interaction and multi-agent systems about 15×. For broad research questions that
+          split into independent threads, the spend paid off: a lead agent with parallel subagents outperformed a single agent
+          by 90.2% on their internal research evaluation. They also note where it doesn't fit: tasks in which every agent needs
+          the same context, or with many dependencies between agents, and most coding tasks, which have fewer truly
+          parallelisable parts than research.
+        </p>
+        <p class="body-text">Whatever the pattern, four rules keep a team of agents debuggable:</p>
+        <ul class="list">
+          <li><strong>Define ownership of shared state.</strong> One agent writes each piece; the others read it.</li>
+          <li><strong>Set coordination and termination rules.</strong> Who decides the task is done, and how many rounds are allowed?</li>
+          <li><strong>Control parallelism and cost.</strong> A cap on agents and on the total budget, not just per agent.</li>
+          <li><strong>Track which agent produced each claim or action.</strong> When the final report is wrong, you need to know which agent said so.</li>
+        </ul>
+        <div class="callout callout--oneline">
+          Start with one agent. Add more only when specialisation or parallelism creates measurable value.
+        </div>
+
+        <!-- ============ MEMORY ============ -->
+        <h2 class="body-header"><span class="marker">Memory, governed</span></h2>
+        <p class="body-text">
+          The previous article separated short-term memory (the context window) from long-term memory (an external store). In
+          production the distinction that matters more is this one:
+        </p>
+        <div class="callout callout--oneline">
+          Memory is stored information. Context is the selected information supplied to one particular model call.
+        </div>
+        <p class="body-text">
+          Long-term memory is usually split into three kinds, a division that the CoALA framework for language agents borrows
+          from cognitive science:
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Kind</th><th>What it stores</th><th>Illustrative example</th></tr></thead>
+            <tbody>
+              <tr><td><span class="chip as-chip--epi">Episodic</span></td><td>Specific past events: what happened, when, with what outcome</td><td>“14 March: order A-1042 arrived 10 days late; refund R-889 issued.”</td></tr>
+              <tr><td><span class="chip as-chip--sem">Semantic</span></td><td>Facts and knowledge, about the world or the user</td><td>“Prefers email to phone calls.” “Business account.”</td></tr>
+              <tr><td><span class="chip as-chip--proc">Procedural</span></td><td>How to do things: rules, skills, prompts, code</td><td>“Refunds above £100 for this account need the account manager's approval.”</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          Something has to decide what goes into each store. A <strong>memory manager</strong> decides what to store, how to
+          retrieve it, how long to retain it and who may access it. The defaults matter: do not store every conversation, apply
+          consent, retention, deletion and sensitive-data policies, and handle stale and conflicting memories. Step through one
+          illustrative customer's conversations.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div id="memmgr"></div>
+        <div class="viz-controls" id="memmgr-controls"></div>
+        <figcaption class="figure-caption">An illustrative support agent's memory manager. Each candidate is something that came up in a conversation; the manager decides whether, where and for how long it is kept. Press <b>Next</b> and watch candidates 6 and 7: who is allowed to write procedure?</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Candidates 6 and 7 are the pair to remember. Both are rules about refunds, but only the one from a verified admin
+          becomes procedure. Procedural memory changes how the agent behaves for everyone it applies to, so a customer's
+          message must never be able to write it; otherwise memory becomes a way to make a prompt injection permanent.
+        </p>
+
+        <h3 class="body-header as-subhead">Tenant isolation</h3>
+        <p class="body-text">
+          The failure that matters most is not a forgotten preference. It is customer A's memory appearing in customer B's
+          session. It happens when retrieval ranks by similarity across the whole store and filters afterwards, or not at all:
+          another tenant's record is often the <em>most</em> similar one, because similar customers ask similar questions. Isolate
+          memory by user, tenant and authorisation scope, and apply the filter <em>before</em> anything is ranked.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="tenant-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="tenant-viz"></div>
+        <div class="as-log" id="tenant-log" aria-live="polite"></div>
+        <figcaption class="figure-caption">One shared memory store holding two illustrative companies' records, with made-up similarity scores for Birch &amp; Co's question. Switch between a global similarity search and a lookup scoped to the authenticated tenant and user.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          The tenant and user IDs in that filter must come from the <strong>authenticated session</strong>, never from the
+          prompt or from the model's tool arguments. If the model can choose the tenant, an injected instruction can choose it
+          too. The same rule covers documents: apply permissions before content enters the model's context, the way the
+          <a href="../rag/">RAG</a> article filters retrieval by metadata.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          How would you guarantee that one customer's memories never appear in another customer's session, even if the model
+          is tricked into asking for them?
+          <details class="check-answer"><summary>Show a hint</summary>Tag every memory with tenant, user and scope at write
+          time; enforce the filter inside the memory service, using IDs taken from the authenticated session rather than from
+          the model; filter before ranking (or keep separate indexes or namespaces per tenant); scope caches the same way; and
+          test it with deliberately similar records in two tenants. Log every retrieval with the scope that was applied.</details>
+        </div>
+      </div>
+
+      <!-- ============ SECURITY (dark) ============ -->
+      <section class="section-dark" id="security">
+        <div class="prose">
+          <h2 class="body-header">Securing an enterprise agent</h2>
+          <p class="body-text">
+            <strong>AI security</strong> protects models, data, tools and workflows against misuse, unauthorised access, data
+            leakage, manipulation and unsafe actions. The core rule is architectural: security must be enforced by the
+            application, not merely requested in a prompt. A system prompt that says “never refund another customer's order”
+            is a suggestion; a server-side permission check is a guarantee.
+          </p>
+          <p class="body-text">
+            Every tool call passes the same checks, in the application, after the model proposes it:
+          </p>
+          <ol class="list">
+            <li><strong>Authenticate</strong> the user the agent is acting for.</li>
+            <li><strong>Authorise</strong> this specific tool call server-side: may this user do this to this resource?</li>
+            <li><strong>Validate</strong> the arguments against the schema and the business rules. Never trust model-supplied arguments.</li>
+            <li><strong>Execute with least privilege</strong>: a credential scoped to this one action, fetched by the execution service, never placed in the model's context.</li>
+            <li><strong>Write an audit log</strong> of the decision and the action, including denials, without leaking secrets.</li>
+          </ol>
+          <p class="body-text">
+            Pick a request and follow it through. Each bad request is stopped by exactly one check, and every attempt is logged.
+          </p>
+        </div>
+
+        <figure class="figure figure--wide reveal">
+          <div class="viz-controls" id="secure-controls"></div>
+          <div class="viz-frame viz-frame--scroll" id="secure-viz"></div>
+          <div class="as-audit" id="secure-audit" aria-live="polite"></div>
+          <figcaption class="figure-caption">An illustrative refund tool behind five checks. The model is assumed to propose whatever the request asks for; everything that stops it sits in the application. Users, orders, amounts and limits are made up.</figcaption>
+        </figure>
+
+        <div class="prose">
+          <p class="body-text">
+            The same checks are your defence against <strong>prompt injection</strong>, where instructions arrive inside user
+            input or, indirectly, inside documents, web pages, emails and tool outputs. Treat retrieved text as data, not
+            authority; keep system instructions separate from untrusted content; use tool allowlists and server-side permission
+            checks; require approval for consequential actions; and test with adversarial documents. Delimiters and careful
+            prompt wording help, but they cannot completely prevent injection, which is why the checks above never ask the model
+            for permission. The <a href="../agents/">previous article</a> shows least privilege and approval stopping an injected
+            instruction.
+          </p>
+          <p class="body-text">
+            The OWASP Top 10 for LLM Applications names the underlying risk <strong>excessive agency</strong>: an agent with more
+            functionality, permissions or autonomy than its job needs. Its neighbour, <strong>unbounded consumption</strong>, is
+            what budgets and circuit breakers defend against. The <a href="../production/">production</a> article walks through
+            the whole list.
+          </p>
+          <div class="callout callout--tip">
+            <span class="callout-label">In practice</span>
+            Run the agent as the user, not as a superuser. Its tool credentials should be scoped to the user and tenant that
+            started the task and to the one action being executed, and should expire quickly. Then even a fully fooled model can
+            only do what that user could have done by hand, and the audit log shows exactly what it did.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>In eight lines</span></div>
+          <ol>
+            <li>An agent is a reliable distributed workflow with an LLM decision component: the model proposes, the application authorises and executes.</li>
+            <li>Architecture: gateway, auth, orchestrator, model interface, state machine, tool registry, execution service, memory/state store, approval gates, response validation, observability.</li>
+            <li>Durable execution: explicit states (pending, running, waiting_for_approval, completed, failed), a checkpoint and tool result saved after every step, resume on a new worker.</li>
+            <li>Side effects carry an idempotency key per logical step, saved before the call, so a retry after an ambiguous outcome is safe.</li>
+            <li>Failing tools: retries with exponential backoff and jitter, a circuit breaker (closed → open → half-open), a fallback, and budgets for iterations, tokens and time.</li>
+            <li>Routing (which model, tool or agent) is separate from orchestration (order, state, retries, approvals).</li>
+            <li>Subagents need clear inputs, outputs, permissions and budgets. Multi-agent costs more and coordinates more: start with one agent.</li>
+            <li>Memory (episodic, semantic, procedural) is governed: store selectively, honour consent and deletion, isolate by tenant and user before ranking.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Erik Schluntz and Barry Zhang, “Building effective agents”, Anthropic, December 2024.</li>
+          <li>Jeremy Hadfield, Barry Zhang, Kenneth Lien, Florian Scholz, Jeremy Fox and Daniel Ford, “How we built our multi-agent research system”, Anthropic Engineering, June 2025.</li>
+          <li>Theodore Sumers, Shunyu Yao, Karthik Narasimhan and Thomas Griffiths, “Cognitive Architectures for Language Agents” (CoALA), 2023.</li>
+          <li>Joon Sung Park et al., “Generative Agents: Interactive Simulacra of Human Behavior”, UIST 2023 (the memory stream: retrieval by recency, importance and relevance).</li>
+          <li>Yilun Du, Shuang Li, Antonio Torralba, Joshua Tenenbaum and Igor Mordatch, “Improving Factuality and Reasoning in Language Models through Multiagent Debate”, 2023.</li>
+          <li>Michael T. Nygard, <em>Release It! Design and Deploy Production-Ready Software</em>, Pragmatic Bookshelf (the circuit breaker pattern).</li>
+          <li>Marc Brooker, “Exponential Backoff And Jitter”, AWS Architecture Blog, 2015.</li>
+          <li>Stripe API reference, “Idempotent requests”, docs.stripe.com.</li>
+          <li>OWASP GenAI Security Project, “OWASP Top 10 for LLM Applications”, version 2025 (excessive agency, unbounded consumption).</li>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapter 6, “RAG and Agents”.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>
