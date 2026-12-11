@@ -1,0 +1,36 @@
+/* Page-specific styles for the multimodal AI article. */
+
+/* Modality chips that match the figures' colours. */
+.mm-chip--text {
+  background: var(--peach);
+}
+.mm-chip--image {
+  background: var(--cyan);
+}
+.mm-chip--audio {
+  background: var(--mint);
+}
+.mm-chip--video {
+  background: var(--pink);
+}
+
+/* White halos read as smudges on the dark section: use the background colour there. */
+.section-dark .halo {
+  stroke: var(--ink-dark);
+}
+
+/* Clickable patch grid. */
+.mm-hit {
+  cursor: crosshair;
+}
+
+/* ---------- Check-yourself hint ---------- */
+.check-answer {
+  margin-top: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.check-answer summary {
+  font-weight: 700;
+  cursor: pointer;
+}
