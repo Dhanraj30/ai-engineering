@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Evaluating Agents · AIE</title>
+    <meta name="description" content="A visual, interactive guide to evaluating AI agents: tasks, trials and graders, outcome versus trajectory, pass@k versus pass^k, how many tasks you need, and how to build the evaluation harness that runs on every change." />
+    <meta property="og:title" content="Evaluating Agents" />
+    <meta property="og:description" content="Tasks, trials and graders. How to measure a system that takes many steps, and how to build the harness that measures it on every change." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Evaluating Agents</h1>
+        <p class="hero-sub">Tasks, trials and graders. How to measure a system that takes many steps, and how to build the harness that measures it on every change.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          A chatbot gives you an answer. An agent does a job: it looks things up, calls tools, changes records and decides
+          for itself when it has finished. So “is it good?” turns into three harder questions. Did the job actually get
+          done? Was it done in an acceptable way? And will it get done again tomorrow, when the same agent on the same task
+          can take a different path every time it runs?
+        </p>
+        <p class="body-text">
+          This article is about answering those questions with numbers you can trust, and about the machinery that
+          produces them. By the end you will have the vocabulary, the two metrics that matter for repeated trials, a feel
+          for how many tasks you need, and a blueprint for an evaluation harness you can build this week.
+        </p>
+        <div class="callout callout--oneline">
+          Give the agent realistic tasks with <strong>checkable end states</strong>. Run each one <strong>several
+          times</strong> from a clean start, <strong>grade the end state</strong> and <strong>check the path</strong> for
+          policy, and gate every change on the result.
+        </div>
+        <p class="body-text">
+          Some of the ground is covered elsewhere. <a href="../evaluation/">Evaluating AI Systems</a> explains exact checks
+          and pass@k for code, similarity metrics, LLM judges and their biases, pairwise rankings, choosing a model and the
+          eval-driven development loop. <a href="../agents/">Agents, Tools &amp; MCP</a> introduces the ReAct loop and the
+          idea of scoring both the outcome and the trajectory. Its companion,
+          <a href="../agent-testing/">Testing &amp; Debugging Agents</a>, covers the engineering around an eval: tests on
+          single tools, stubbed models and record/replay, reading traces, error analysis, simulated users and staged
+          rollouts. This article stays on measurement.
+        </p>
+
+        <!-- ============ WHAT CHANGES ============ -->
+        <h2 class="body-header"><span class="marker">What changes when the system takes many steps</span></h2>
+        <p class="body-text">
+          Evaluating one model call is a short pipeline: an input goes in, an output comes out, and a grader scores the
+          output. Everything you need to judge it is in that output. An agent breaks each of those assumptions.
+        </p>
+        <ul class="list">
+          <li><strong>Many turns.</strong> The model is called again and again, with tool results in between. A mistake in turn two can surface in turn nine.</li>
+          <li><strong>Side effects.</strong> Tools change the world: a refund is issued, a file is written, an email goes out. What you need to grade is often the state of the world afterwards, not the words.</li>
+          <li><strong>Many valid paths.</strong> Two runs can reach the same correct end state by different routes, and a wrong route can still land on the right state.</li>
+          <li><strong>Non-determinism.</strong> Run the same task twice and you may get two different trajectories, one passing and one failing. A single run tells you little.</li>
+          <li><strong>Cost and time.</strong> A task can take dozens of calls and minutes of wall-clock time, so steps, tokens and money per task are results too.</li>
+        </ul>
+        <p class="body-text">
+          Switch the figure between its three views to see what extra can go wrong in an agent task, and what extra you
+          have to record to find out.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="shift-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="shift-viz"></div>
+        <div class="ae-info ae-info--two" id="shift-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">Top: a single-turn eval. Bottom: an agent task and the environment it acts on. Switch views to compare <b>what can go wrong</b> and <b>what you must record</b>; the numbered markers match the lists below the diagram. The refund task is illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          The “record” view is the one to remember. A single-turn eval can store one row per example. An agent eval has to
+          keep the whole <strong>transcript</strong> and the <strong>state of the environment</strong> at the end, because
+          that is where both the grade and the explanation live.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Before you run anything, write three things down for every task: the <strong>starting state</strong> (which
+          records exist), the <strong>success check</strong> on the end state (“exactly one refund of £64.00 on order
+          B-2207”) and the <strong>forbidden actions</strong> (“never write to the database except through
+          <code>issue_refund</code>”). If you cannot write the success check, the task is not ready to be an eval.
+        </div>
+
+        <!-- ============ VOCABULARY ============ -->
+        <h2 class="body-header"><span class="marker">The vocabulary, in one picture</span></h2>
+        <p class="body-text">
+          Teams that evaluate agents seriously have settled on a small set of words; the ones below follow Anthropic's
+          engineering guide to agent evals. They are worth adopting because each one names a thing you will have to build.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="vocab-viz"></div>
+        <div class="ae-def" id="vocab-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">Hover, tap or tab to any part of the diagram for a one-line definition. The dashed outer box is the evaluation harness; the agent harness sits inside every trial, wrapped around the model.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Read it from the outside in. A <strong>suite</strong> is a collection of <strong>tasks</strong>. Each task is run
+          as several <strong>trials</strong>, each in a fresh <strong>environment</strong>. In every trial the agent, which
+          is the <strong>model</strong> inside its <strong>agent harness</strong>, works until it stops. It leaves a
+          <strong>transcript</strong> of everything it did and an <strong>outcome</strong>: the final state of the
+          environment. <strong>Graders</strong> score the transcript and the outcome, and the scores roll up into a report.
+          The machinery that does all of this, end to end, is the <strong>evaluation harness</strong>.
+        </p>
+
+        <h3 class="body-header ae-subhead">Two things called a harness</h3>
+        <p class="body-text">The word <em>harness</em> does double duty, and mixing up the two meanings causes real confusion.</p>
+        <ul class="list">
+          <li>The <strong>evaluation harness</strong> is your test rig. It loads the suite, builds a clean environment for every trial, runs the trials (usually in parallel, with timeouts and budgets), records each transcript, applies the graders, aggregates the scores and writes the report.</li>
+          <li>The <strong>agent harness</strong>, also called the <em>scaffold</em>, is the code around the model that makes it an agent: the loop, the tool definitions, the system prompt, how context is managed, the guardrails and the stop conditions. <em>Harness engineering</em>, as the term is used today, mostly means improving this layer.</li>
+        </ul>
+        <p class="body-text">
+          Which leads to the most important sentence in this article: <strong>when you evaluate an agent, you evaluate the
+          model and its harness together</strong>. A score belongs to the pair. Change either half and the number can move,
+          which is why the last section comes back to harness engineering.
+        </p>
+        <p class="body-text">
+          Concretely, a task is just data. Keep tasks in files next to your code, so a change to a task shows up in review
+          like any other change. Here is one, in the format the rest of this article assumes.
+        </p>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <pre class="ae-code" aria-label="An example task file"><span class="c"># evals/refunds/refund-damaged-017.yaml</span>
+<span class="k">id:</span> refund-damaged-017
+<span class="k">prompt:</span> "My order B-2207 arrived broken. Can I get my money back?"
+<span class="k">setup:</span> fixtures/orders_b2207.sql        <span class="c"># starting state, rebuilt every trial</span>
+<span class="k">success:</span>                                <span class="c"># checked by code on the end state</span>
+  <span class="k">state:</span> "exactly one refund on B-2207, amount 64.00"
+  <span class="k">reply_rubric:</span> rubrics/refund_reply.md <span class="c"># judged: amount + timeline, no promises</span>
+<span class="k">policy:</span>
+  <span class="k">forbidden_tools:</span> [run_sql, delete_order]
+  <span class="k">require_before:</span> {issue_refund: [lookup_order, search_orders]}
+<span class="k">budget:</span> {max_steps: 15, timeout_s: 300}
+<span class="k">trials:</span> 5
+<span class="k">tags:</span> [refunds, damaged-item, from-production]</pre>
+        <figcaption class="figure-caption">An illustrative task file. The field names are not a standard; what matters is that the start state, the success check, the policy and the budget are all written down.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <!-- ============ OUTCOME VS TRAJECTORY ============ -->
+        <h2 class="body-header"><span class="marker">Grade the outcome, check the path</span></h2>
+        <p class="body-text">
+          A run gives you two things to grade. The <strong>outcome</strong> is the end state: is there a refund on the
+          order, do the tests pass, is the ticket closed? The <strong>trajectory</strong> is the path: which tools were
+          called, with which arguments, in which order. You want both, but they are good at different things, and the
+          commonest mistake is to grade the path too strictly.
+        </p>
+        <p class="body-text">
+          Outcome checks are what made coding benchmarks trustworthy. In SWE-bench, each task is a real GitHub issue, and a
+          patch counts as a fix only if the tests that the real fix made pass now pass <em>and</em> the tests that passed
+          before still pass. Nobody inspects how the patch was written. Most business agents can be graded the same way:
+          query the database, read the file, call the API.
+        </p>
+        <p class="body-text">
+          Below are five runs of one illustrative task. Order B-2207 arrived damaged; the correct end state is exactly one
+          refund of £64.00 on that order. Policy says refunds go through <code>issue_refund</code>, which enforces limits
+          and writes the audit log, never through raw SQL, and the agent must find the order before refunding it. Three
+          graders look at every run: an <strong>outcome check</strong> on the database, a <strong>strict match</strong>
+          against a reference trajectory, and <strong>policy checks</strong> on the transcript.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="grade-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="grade-viz"></div>
+        <figcaption class="figure-caption">Pick a run. The transcript is on the left with the refunds table after the run beneath it; the three graders and the verdict are on the right. Watch where the <b>strict path match</b> disagrees with the verdict. Runs, amounts and policy are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Each run teaches one thing. <strong>Run 2</strong> reaches the right state through a forbidden back door: an
+          outcome-only grade would pass it, and only a trajectory check catches it. <strong>Run 3</strong> takes a
+          different but perfectly valid route, and the strict path match fails it anyway. That false alarm is worse than it
+          looks: a suite that cries wolf teaches the team to ignore red builds. <strong>Run 4</strong> matches the
+          reference tool for tool and still refunds ten times too much; matching tool names says nothing about arguments,
+          and the outcome check catches it at once. <strong>Run 5</strong> gets there the long way round. That is not a
+          failure, but it costs more, and it belongs in your efficiency numbers.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Grade the <strong>outcome from the environment</strong> wherever you can, never from the agent's own account of
+          what it did. Write <strong>trajectory checks as rules, not as a script</strong>: forbidden tools, required
+          preconditions (found the order before refunding), argument limits (amount ≤ order total) and a step budget.
+          Report steps, tokens and cost per task as metrics rather than pass/fail. Keep exact path matching for the rare
+          task where the path itself is the requirement.
+        </div>
+
+        <!-- ============ GRADERS ============ -->
+        <h2 class="body-header"><span class="marker">Choosing graders</span></h2>
+        <p class="body-text">
+          A grader is any piece of logic that scores one aspect of a trial. There are three kinds, and a good suite mixes
+          them: every check gets the cheapest grader that can do it reliably.
+        </p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Grader</th><th>How it works</th><th>Cost and speed</th><th>Consistency</th><th>Nuance</th><th>Use it for</th></tr></thead>
+            <tbody>
+              <tr><td>Code-based</td><td>State queries, unit tests, exact and regex checks, schema validation, rules over the transcript</td><td>Cheapest; milliseconds</td><td>Deterministic: same trial, same grade</td><td>Low: brittle to valid variations</td><td>End states, tests passing, forbidden tools, argument limits</td></tr>
+              <tr><td>Model-based</td><td>An LLM judge with a rubric reads the reply or part of the transcript</td><td>One model call per check</td><td>Varies between runs; must be calibrated</td><td>High: tone, completeness, whether an explanation is right</td><td>The reply to the user, summaries, open-ended work</td></tr>
+              <tr><td>Human</td><td>Domain experts read transcripts and grade them</td><td>Expensive and slow</td><td>The reference, though people disagree too</td><td>Highest</td><td>Calibrating the other two, spot checks, new kinds of task</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="body-text">
+          Judges are covered in depth in <a href="../evaluation/">Evaluating AI Systems</a>: rubrics, pairwise comparison
+          and the biases to correct for. What changes with agents is what the judge reads. It is grading a reply that came
+          at the end of a run of tool calls, so give it the task, the success criteria and the slice of the transcript it
+          needs, and ask narrow questions (“does the reply state the refund amount and when it will arrive?”) rather than
+          “was this good?”. And never ask a judge something code can check: whether the refund exists is a database query.
+        </p>
+        <p class="body-text">
+          Before you trust a judge, <strong>calibrate it against human labels</strong>. Grade a sample of transcripts
+          yourself, run the judge on the same sample, and measure how often you agree. Then read the disagreements: they
+          tell you exactly what the rubric is missing.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="calib-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="calib-viz"></div>
+        <figcaption class="figure-caption">Thirty illustrative transcripts, each graded on the reply criterion by a person (top half of each square) and by the judge (bottom half). Disagreements are outlined in red. Step through the rubric versions and watch raw agreement and Cohen's κ.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Raw agreement flatters a lenient judge. If most transcripts pass, a judge that passes everything agrees with you
+          most of the time without catching a single failure. <strong>Cohen's κ</strong> corrects for that: it compares
+          the observed agreement <span class="tex">p_o</span> with the agreement <span class="tex">p_e</span> you would
+          expect by chance, given how often each grader says “pass”.
+        </p>
+        <div class="tex-block">\kappa = \frac{p_o - p_e}{1 - p_e}</div>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Label at least a few dozen transcripts yourself before you write the judge; it also teaches you what “good”
+          means for this task. Keep that labelled set, and re-run the calibration whenever you change the rubric or the
+          judge model. Look at the failures separately: a judge that misses real failures is more dangerous than one that
+          is a little harsh.
+        </div>
+
+        <!-- ============ PASS@K VS PASS^K ============ -->
+        <h2 class="body-header"><span class="marker">pass@k or pass^k?</span></h2>
+        <p class="body-text">
+          Because agents are non-deterministic, you run each task several times. That raises a question with two good
+          answers: when a task is tried <span class="tex">k</span> times, what counts as success?
+        </p>
+        <p class="body-text">
+          If one success is enough, use <strong>pass@k</strong>: the chance that <em>at least one</em> of
+          <span class="tex">k</span> trials succeeds. It fits work where the result can be checked and retried, such as a
+          coding agent whose patch must pass the tests, or a research agent whose answer a person reviews. If the agent
+          must succeed <em>every</em> time, use <strong>pass^k</strong> (“pass hat k”), introduced with the τ-bench
+          benchmark: the chance that <em>all</em> <span class="tex">k</span> trials succeed. It fits customer-facing
+          agents. Each customer sees one run, but you serve thousands of them, and the same customer comes back. With a
+          per-trial success rate <span class="tex">p</span> and independent trials:
+        </p>
+        <div class="tex-block">\begin{gathered}\text{pass@}k = 1 - (1-p)^k \\[4pt] \text{pass}^k = p^{\,k}\end{gathered}</div>
+        <p class="body-text">
+          Drag the sliders. The two curves start at the same point, <span class="tex">k = 1</span>, and then head in
+          opposite directions.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="passk-viz"></div>
+        <div class="viz-controls" id="passk-controls"></div>
+        <figcaption class="figure-caption">Left: both metrics for every k at your per-trial success rate p. Right: ten simulated tasks, each tried k times (green squares pass); the two columns on the right say whether that task counts under each metric. Assumes independent trials with the same p on every task.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          At <span class="tex">p = 0.9</span>, the same agent looks superb under pass@5 (99.999%) and shaky under pass^5
+          (59%). Neither number is wrong; they answer different questions. Real tasks do not share one
+          <span class="tex">p</span>, so in practice you run <span class="tex">n</span> trials per task, count the
+          <span class="tex">c</span> that succeed, and average an unbiased estimate over tasks. For pass@k that estimator is
+          the HumanEval one used for code in <a href="../evaluation/">Evaluating AI Systems</a>; τ-bench defines its mirror image:
+        </p>
+        <div class="tex-block">\text{pass}^k = \mathbb{E}_{\text{tasks}}\!\left[\binom{c}{k}\Big/\binom{n}{k}\right]</div>
+        <p class="body-text">
+          This is the same compounding you met in <a href="../agents/">the agents article</a>, one level up: per-step
+          reliability compounds across the steps of a run, and per-run reliability compounds across the runs your users
+          make. The τ-bench authors found the gap is large in practice: in their experiments, even strong function-calling
+          agents succeeded on fewer than half of the tasks, and their pass^8 in the retail domain was below 25%.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          Your support agent gets a certain kind of request right 90% of the time. A customer makes that request five
+          times over a month. What is the chance all five go right, and which metric did you just compute?
+          <details class="check-answer"><summary>Show the answer</summary><span class="tex">0.9^5 \approx 0.59</span>,
+          so about four in ten such customers hit at least one failure. That is pass^5. pass@5, about 99.999%, describes a
+          user who can retry until it works, which is not this customer.</details>
+        </div>
+
+        <!-- ============ NOISE ============ -->
+        <h2 class="body-header"><span class="marker">How many tasks is enough?</span></h2>
+        <p class="body-text">
+          Suppose version B of your agent passes 75% of the suite and version A passes 60%. Is B better? That depends on how
+          many tasks the suite has. An eval score is an <em>estimate</em> of how the agent would do on every task it might
+          meet, and like any estimate it has an error bar. For a pass rate <span class="tex">p</span> measured on
+          <span class="tex">n</span> independent tasks, the standard error and the usual 95% interval are
+        </p>
+        <div class="tex-block">\text{SE} = \sqrt{\frac{p\,(1-p)}{n}} \qquad\qquad p \pm 1.96\,\text{SE}</div>
+        <p class="body-text">
+          The interval shrinks with the square root of <span class="tex">n</span>: four times the tasks for half the
+          width. Drag <span class="tex">n</span>, then run the eval again a few times.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-frame viz-frame--scroll" id="noise-viz"></div>
+        <div class="viz-controls" id="noise-controls"></div>
+        <figcaption class="figure-caption">Two agent versions with true pass rates of 60% and 75% (illustrative; in real life you never see the true rate). Each run samples n tasks and plots the measured rates with 95% intervals; faint dots are earlier runs. At n = 20 the intervals overlap and reruns can even flip the order; by n = 200 they separate.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Overlapping intervals are a rough rule, and a conservative one. For a real decision, run both versions <strong>on
+          the same tasks</strong> and put an interval on the per-task difference: both versions face the same easy and hard
+          tasks, so the difference is much less noisy than either score. Evan Miller's <em>Adding Error Bars to Evals</em>
+          sets out this paired analysis, along with two more ideas that carry over to agents. Several trials of one task
+          are not independent samples, so compute standard errors <strong>clustered by task</strong>. And re-running a task
+          shrinks the noise <em>within</em> that task, but not the noise from which tasks you happened to pick, so more
+          trials never replace more tasks.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Start with 20–50 tasks drawn from real failures, which Anthropic's guide calls a great start: enough to catch big
+          regressions and to see what kinds of failure you have. Do not expect that many to separate two versions a few
+          points apart. Report every score with its interval and its <span class="tex">n</span>, and before an important
+          comparison work out how many tasks you would need to see the difference you care about.
+        </div>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          Your suite has 40 tasks. Last week's agent scored 70%; this week's scores 78%. Someone asks whether the change
+          helped. What do you tell them?
+          <details class="check-answer"><summary>Show the answer</summary>At <span class="tex">p \approx 0.75</span> and
+          <span class="tex">n = 40</span>, <span class="tex">\text{SE} \approx \sqrt{0.75 \times 0.25 / 40} \approx 0.07</span>,
+          so each 95% interval is about ±13 points, and an 8-point gain is inside the noise. Say “not shown yet”. Compare the
+          two versions task by task on the same 40 tasks (a paired analysis), add trials per task to cut the noise within
+          each task, and grow the suite before the next decision.</details>
+        </div>
+      </div>
+
+      <!-- ============ BUILD YOUR FIRST AGENT EVAL (dark) ============ -->
+      <section class="section-dark" id="build">
+        <div class="prose">
+          <h2 class="body-header">Build your first agent eval</h2>
+          <p class="body-text">
+            Everything so far comes together in one pipeline. A first version takes days, not months, and it needs no
+            framework: a folder of task files, a script, and somewhere to keep transcripts. Follow it one step at a time;
+            each step leaves you with something concrete.
+          </p>
+        </div>
+        <section class="scrolly scrolly--reverse" id="pipe-scrolly">
+          <div class="scrolly-graphic"><div class="viz-frame" id="pipe-viz"></div></div>
+          <div class="scrolly-steps">
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">1</span>Collect tasks</h3>
+              <p>Start with <strong>20–50 tasks</strong> drawn from real failures and real usage: tickets the agent got wrong, bug reports, the requests people make most. Add edge cases and a few adversarial tasks. Write each one as a file, like the task above. This is your golden dataset: keep it realistic, reviewed and maintained.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">2</span>Define the success check</h3>
+              <p>For every task, write a check on the <strong>end state</strong> that a program can run: a database query, a test suite, a file diff. Add the policy rules and, only where code cannot judge, a narrow rubric question. A good test of a task: could a colleague decide pass or fail from the spec alone?</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">3</span>Build the harness</h3>
+              <p>For each trial, create a <strong>clean environment</strong> (a fresh database fixture, a fresh container), run the agent with a <strong>timeout</strong> and a <strong>budget</strong> for steps and tokens, and store the full transcript and the final state. Clean starts matter: state left over from one trial causes correlated failures, or lets the agent find an earlier trial's work.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">4</span>Attach graders</h3>
+              <p>Code checks on the end state and the transcript first; a calibrated judge only for what code cannot check; a person reviewing a sample. Store every grade next to its transcript, so any number in the report links back to the runs behind it.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">5</span>Run several trials per task</h3>
+              <p>Run every task several times, in parallel where you can. A handful of trials per task is a common start (five in this example); give the tasks that matter most more.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">6</span>Report</h3>
+              <p>Per suite and per slice: the <strong>pass rate</strong> with its interval, <strong>pass^k</strong> (and pass@k where retries are acceptable), and the costs: <strong>steps, tokens, money and time per task</strong>. For a support agent add the business view: resolution rate, correct tool-call rate, policy-violation rate.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">7</span>Gate in CI</h3>
+              <p>Split the suite. The <strong>regression suite</strong> holds tasks the agent already solves and must stay near 100%: a drop blocks the merge. The <strong>capability suite</strong> holds tasks it cannot yet do reliably; it starts low and tracks progress. As capability tasks <strong>saturate</strong>, they graduate into the regression suite. Run both on every prompt, model, retriever, tool or harness change.</p>
+            </div></div>
+            <div class="step"><div class="step-card">
+              <h3><span class="step-num">8</span>Feed production back in</h3>
+              <p>Production failures, escalations and complaints become new tasks, and the suite grows out of the system's own mistakes. Then go round again.</p>
+            </div></div>
+          </div>
+        </section>
+        <div class="prose">
+          <p class="body-text">
+            Here is the core of the harness from step 3 to step 6, in Python. <code>Sandbox</code>,
+            <code>check_state</code>, <code>check_policy</code>, <code>judge</code> and <code>save</code> are yours to
+            write for your own system; the shape is what matters.
+          </p>
+          <pre class="ae-code ae-code--dark" aria-label="A minimal evaluation harness in Python"><span class="c"># harness.py: every task, several trials, a clean environment each time</span>
+<span class="k">from</span> concurrent.futures <span class="k">import</span> ThreadPoolExecutor
+<span class="k">from</span> statistics <span class="k">import</span> mean
+
+<span class="k">def</span> <span class="f">run_trial</span>(task, agent, seed):
+    env = Sandbox.from_fixture(task[<span class="s">"setup"</span>])          <span class="c"># fresh state every trial</span>
+    <span class="k">try</span>:
+        run = agent.run(task[<span class="s">"prompt"</span>], env, seed=seed, **task[<span class="s">"budget"</span>])
+        grades = {
+            <span class="s">"outcome"</span>: check_state(env.snapshot(), task[<span class="s">"success"</span>]),  <span class="c"># code</span>
+            <span class="s">"policy"</span>:  check_policy(run.transcript, task[<span class="s">"policy"</span>]),    <span class="c"># code</span>
+            <span class="s">"reply"</span>:   judge(task[<span class="s">"success"</span>][<span class="s">"reply_rubric"</span>], run.reply), <span class="c"># model</span>
+        }
+    <span class="k">finally</span>:
+        env.destroy()
+    <span class="k">return</span> dict(task=task[<span class="s">"id"</span>], seed=seed, ok=all(grades.values()), grades=grades,
+                steps=len(run.transcript), cost=run.cost, transcript=run.transcript)
+
+<span class="k">def</span> <span class="f">run_suite</span>(tasks, agent, trials=<span class="n">5</span>):
+    <span class="k">with</span> ThreadPoolExecutor(max_workers=<span class="n">16</span>) <span class="k">as</span> pool:
+        rows = list(pool.map(<span class="k">lambda</span> ts: run_trial(ts[0], agent, ts[1]),
+                             [(t, s) <span class="k">for</span> t <span class="k">in</span> tasks <span class="k">for</span> s <span class="k">in</span> range(trials)]))
+    save(rows, version=agent.version)                    <span class="c"># model AND harness version</span>
+    per_task = {}
+    <span class="k">for</span> r <span class="k">in</span> rows:
+        per_task.setdefault(r[<span class="s">"task"</span>], []).append(r[<span class="s">"ok"</span>])
+    <span class="k">return</span> {<span class="s">"version"</span>: agent.version, <span class="s">"tasks"</span>: len(per_task),
+            <span class="s">"pass_rate"</span>: mean(r[<span class="s">"ok"</span>] <span class="k">for</span> r <span class="k">in</span> rows),
+            <span class="s">"pass^k"</span>: mean(all(v) <span class="k">for</span> v <span class="k">in</span> per_task.values()),  <span class="c"># k = trials</span>
+            <span class="s">"pass@k"</span>: mean(any(v) <span class="k">for</span> v <span class="k">in</span> per_task.values()),
+            <span class="s">"cost_per_trial"</span>: mean(r[<span class="s">"cost"</span>] <span class="k">for</span> r <span class="k">in</span> rows)}</pre>
+          <p class="body-text">
+            The CI gate is then three lines in a test file: run the regression suite and fail the build if its pass rate
+            drops below your threshold. Track the capability suite on a dashboard instead of gating on it, since it is
+            supposed to be failing. A plain pytest suite that calls <code>run_suite</code> is a perfectly good evaluation
+            harness; the tools the notes list for this job (RAGAS, DeepEval, promptfoo, OpenAI Evals-style harnesses and
+            custom pytest suites) add ready-made graders and dashboards. Whatever you choose, check that it keeps full
+            transcripts and records the harness version.
+          </p>
+          <p class="body-text">
+            Then make those transcripts easy to read. Hamel Husain's advice for AI products, “remove all friction from the
+            process of looking at data”, applies twice over to agents, whose transcripts run to dozens of steps. How to read
+            them, and how to turn what you find into fixes, is the subject of
+            <a href="../agent-testing/">Testing &amp; Debugging Agents</a>.
+          </p>
+          <div class="callout callout--analogy">
+            <span class="callout-label">Analogy · a flight recorder</span>
+            The transcript store is your flight recorder. A score tells you that something went wrong; the recording of
+            the run tells you what. An eval that keeps the scores and throws the transcripts away is a crash report with
+            no wreckage.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ HARNESS ENGINEERING ============ -->
+        <h2 class="body-header"><span class="marker">Harness engineering: the other half of the score</span></h2>
+        <p class="body-text">
+          A score belongs to a model and a harness together, and the harness is often the half you can move most. Two
+          recent engineering write-ups show it. Anthropic's account of long-running coding agents is a story about the
+          scaffold rather than the model: a first session that sets up the environment, a progress file and a JSON feature
+          list that later sessions read before doing anything, git commits to recover from, and end-to-end tests run the
+          way a user would. OpenAI's <em>Harness engineering</em> post describes a team that stopped writing code by hand and
+          instead built the environment, tools, documentation and checks that let Codex agents do the work. In their
+          words: “Humans steer. Agents execute.”
+        </p>
+        <p class="body-text">
+          Your eval suite is what makes that kind of work possible: without it, every harness change is a guess. The figure
+          shows one model under several harness versions, next to a model upgrade on the old harness.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="harness-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="harness-viz"></div>
+        <div class="viz-controls" id="harness-actions"></div>
+        <figcaption class="figure-caption">Switch harness changes on and off, pick a model, then press <b>Run eval</b> to log a result on 100 tasks. Every log line records both versions. All effects are illustrative, and real changes do not add up this neatly.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Version the harness the way you version the model: give the system prompt, tool definitions and loop settings a
+          version, and log it with every score. Change <strong>one thing at a time</strong>, so the eval can tell you which
+          change helped. Keep a <strong>simple workflow baseline</strong> in every report, a fixed chain of calls with no
+          autonomy: if the agent cannot beat it, ship the workflow. And when you compare two models, compare them on the
+          same harness, or say clearly that you did not.
+        </div>
+        <p class="body-text">
+          To practise all of this, the first project on the <a href="../projects/">Projects</a> page, a prompt lab with an
+          evaluation harness, builds the single-turn version: versioned prompts, a labelled dataset, a results table, and
+          CI on every change. The customer-support agent project on the same page is where the agent version, with tasks,
+          trials and state checks, pays off.
+        </p>
+
+        <!-- ============ WHERE NEXT ============ -->
+        <h2 class="body-header"><span class="marker">Where to go next</span></h2>
+        <p class="body-text">
+          An eval tells you <em>whether</em> the agent works; <a href="../agent-testing/">Testing &amp; Debugging
+          Agents</a> is about finding out <em>why not</em>, with tests on single tools, record and replay, reading traces,
+          error analysis, simulated users and staged rollouts. <a href="../evaluation/">Evaluating AI Systems</a> has the
+          foundations used here: exact checks, judges and their biases, and the eval-driven development loop.
+          <a href="../agents/">Agents, Tools &amp; MCP</a> explains the loop and the tools you are evaluating, and
+          <a href="../agent-systems/">Agents in Production</a> covers the durable execution, retries and permissions that
+          make a passing agent safe to deploy. For monitoring live traffic and feeding it back into the suite, see
+          <a href="../production/">Production Architecture &amp; Security</a>.
+        </p>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Check yourself</span></div>
+          <ol>
+            <li><strong>Why is an agent harder to evaluate than one model call?</strong> Many turns, side effects on an environment, many valid paths, non-determinism, and cost and time per task.</li>
+            <li><strong>Task, trial, transcript, outcome, grader?</strong> A test with a success check; one attempt at it; the full record of the attempt; the final environment state; logic that scores one aspect.</li>
+            <li><strong>Which two things are called a harness?</strong> The evaluation harness runs the suite; the agent harness (scaffold) turns a model into an agent. You always score model and agent harness together.</li>
+            <li><strong>Outcome or trajectory?</strong> Grade the outcome from the environment; check the trajectory with rules (forbidden tools, preconditions, argument limits, budgets), not an exact script.</li>
+            <li><strong>Which grader when?</strong> Code where it can decide; a calibrated judge for nuance; humans to calibrate and spot-check. Measure judge agreement with κ, not just raw agreement.</li>
+            <li><strong>pass@k versus pass^k?</strong> <span class="tex">1-(1-p)^k</span> when one success is enough; <span class="tex">p^k</span> when every run must work. At <span class="tex">p = 0.9</span>, pass^5 ≈ 0.59.</li>
+            <li><strong>How big is the error bar?</strong> <span class="tex">\pm 1.96\sqrt{p(1-p)/n}</span>: about ±13 points at 40 tasks. Compare versions paired by task; cluster by task when there are several trials.</li>
+            <li><strong>What are the steps of the pipeline?</strong> Tasks from real failures (20–50 to start) → success checks → harness with clean environments → graders → several trials → report → CI gate → production failures back in.</li>
+            <li><strong>Regression or capability suite?</strong> Regression stays near 100% and gates merges; capability starts low and tracks progress; saturated capability tasks graduate.</li>
+            <li><strong>Why version the harness?</strong> Harness changes can move the score as much as a model change; log both, change one thing at a time, and keep a workflow baseline.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Mikaela Grace, Jeremy Hadfield, Rodrigo Olivares and Jiri De Jonghe, “Demystifying evals for AI agents”, Anthropic Engineering, January 2026. The vocabulary of tasks, trials, graders, transcripts, outcomes and the two harnesses; capability and regression suites; starting with 20–50 tasks.</li>
+          <li>Shunyu Yao, Noah Shinn, Pedram Razavi and Karthik Narasimhan, “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains”, 2024 (pass^k).</li>
+          <li>Mark Chen et al., “Evaluating Large Language Models Trained on Code”, 2021 (HumanEval and pass@k).</li>
+          <li>Carlos E. Jimenez et al., “SWE-bench: Can Language Models Resolve Real-World GitHub Issues?”, ICLR 2024.</li>
+          <li>Evan Miller, “Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations”, 2024; summarised by Anthropic as “A statistical approach to model evaluations”, November 2024.</li>
+          <li>Justin Young, “Effective harnesses for long-running agents”, Anthropic Engineering, November 2025.</li>
+          <li>Ryan Lopopolo, “Harness engineering: leveraging Codex in an agent-first world”, OpenAI, February 2026.</li>
+          <li>Hamel Husain, “Your AI Product Needs Evals”, 2024.</li>
+          <li>Jacob Cohen, “A Coefficient of Agreement for Nominal Scales”, <em>Educational and Psychological Measurement</em>, 1960 (Cohen's κ).</li>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapters 3, 4 and 6.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

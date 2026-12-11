@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Testing &amp; Debugging Agents · AIE</title>
+    <meta name="description" content="A visual, interactive guide to getting an AI agent ready for production: a test pyramid for agents, mocks, sandboxes and record/replay, flaky tests and invariants, debugging from a trace, error analysis, simulated users and a staged release." />
+    <meta property="og:title" content="Testing &amp; Debugging Agents" />
+    <meta property="og:description" content="Before an agent meets real users: tests from single tools to whole conversations, mocks and replays, reading a trace, error analysis, simulated users and a staged rollout." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Testing &amp; Debugging Agents</h1>
+        <p class="hero-sub">Before an agent meets real users: test it like software at every level, read its traces when it goes wrong, turn every failure into a test, and release it one rung at a time.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          An agent is a program with a model inside. It calls tools, keeps state, loops and takes actions, and every one of
+          those parts can break. Teams that ship agents keep relearning the same lesson: <strong>most agent bugs are
+          ordinary software bugs</strong>. A tool returns the wrong field, a parser chokes on a missing key, an error is caught
+          and quietly thrown away. The model gets the blame; the plumbing is guilty.
+        </p>
+        <p class="body-text">
+          This article is about getting an agent ready for production, in three parts: how to <strong>test</strong> it at
+          every level, how to <strong>debug</strong> it from a trace when it goes wrong, and how to <strong>release</strong>
+          it so that a bad version reaches as few people as possible. Its sister article,
+          <a href="../agent-evals/">Evaluating Agents</a>, covers measurement: tasks, trials, graders and transcripts, outcome
+          versus trajectory grading, pass@k versus pass^k, and the harness that runs it all. Here we borrow those ideas and
+          focus on the engineering around them.
+        </p>
+        <div class="callout callout--oneline">
+          Test the deterministic parts like normal code, take the model out when you test the plumbing, and save real-model
+          runs for the questions only the model can answer.
+        </div>
+
+        <!-- ============ PYRAMID ============ -->
+        <h2 class="body-header"><span class="marker">A test pyramid for agents</span></h2>
+        <p class="body-text">
+          Ordinary software has a <strong>test pyramid</strong>, made popular by Mike Cohn and Martin Fowler: many small, fast
+          unit tests at the bottom and a few broad, slow tests at the top. Agents need the same shape. They just need more
+          layers in the middle, because one component, the model, is slow, costs money on every call and does not give
+          the same answer twice.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="at-split">
+          <div class="viz-frame" id="pyramid-viz"></div>
+          <div class="at-panel" id="pyramid-info" aria-live="polite"></div>
+        </div>
+        <figcaption class="figure-caption">Click a layer to see what it tests, what it catches and what it costs. Times, costs and counts are illustrative orders of magnitude, not measurements.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Look at where the bugs live. A refund tool that rounds the wrong way, a validator that accepts a negative amount, a
+          permission check that lets a read-only agent call a write tool, a loop that never reaches its step limit: you need
+          no model to find any of these, just a unit test that runs in milliseconds. Save the expensive layers for the
+          questions only the model can answer. Does it pick the right tool? Does it follow the policy, recover from an error,
+          hold firm against a pushy user?
+        </p>
+        <p class="body-text">
+          Hamel Husain describes the same layering for LLM products in three levels: unit tests (quick assertions on every
+          change), human and model evaluation, and A/B tests. The pyramid above splits his first two levels into the pieces an
+          agent needs; the third, A/B testing, comes back in the release ladder at the end of this article.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Start every new agent with the bottom two layers. Write unit tests for each tool function, its argument validation
+          and its permission check. Then write a handful of component tests that drive the loop with a scripted model. They
+          take an afternoon, run in seconds on every commit, and catch the bugs that would otherwise use up your eval budget.
+        </div>
+
+        <!-- ============ ISOLATION ============ -->
+        <h2 class="body-header"><span class="marker">Mocks, fakes and sandboxes</span></h2>
+        <p class="body-text">
+          To test an agent's code, you have to stop it touching the real world. A test that issues real refunds, sends real
+          emails or leans on a flaky third-party API is slow and costly, can do real damage, and fails for reasons that have
+          nothing to do with your change. Software testing has names for the stand-ins, called <em>test doubles</em> (Gerard
+          Meszaros's term, made popular by Martin Fowler). A <strong>stub</strong> returns canned answers. A <strong>fake</strong>
+          is a working but simplified version, such as an in-memory database. A <strong>mock</strong> checks that it was
+          called the way you expected.
+        </p>
+        <p class="body-text">
+          For agents, three set-ups cover most needs, plus a fourth trick that freezes a real run. Switch between them.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="iso-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="iso-viz"></div>
+        <div class="table-wrap at-iso-table" id="iso-table"></div>
+        <figcaption class="figure-caption">The same refund task against four set-ups. Watch where each call goes and read down the highlighted column. Ratings are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          <strong>A mock backend</strong> does most of the work. Build a fake of each system your tools call (orders, payments,
+          tickets) with fixture data, and put the business rules <em>in code</em>. A refund above the order total is rejected.
+          A refund above the approval limit goes to a human queue. That way the limit holds whatever the model says, in your
+          tests and in production. A <strong>dry-run mode</strong> on write tools applies the same idea in production: the
+          tool checks the request and logs what it <em>would</em> do, without doing it.
+        </p>
+        <p class="body-text">
+          <strong>A sandbox</strong> is for agents whose tools are too broad to fake: running code, a shell, a browser. Give
+          each run a throwaway copy of the environment, such as a container or a scratch database restored from a snapshot,
+          and delete it afterwards. Anthropic's guide to building agents recommends exactly this: extensive testing in sandboxed
+          environments, with guardrails. The <a href="../agent-systems/">Agents in Production</a> article covers the
+          production side: idempotency keys, retries, circuit breakers and isolation.
+        </p>
+        <p class="body-text">
+          <strong>Record and replay</strong> turns a real run into a cheap, repeatable test. Run once against real or
+          sandboxed systems and save every model response and every tool response to a file, called a <em>cassette</em> in
+          tools such as VCR.py. Later runs read from the cassette instead of calling out, so the test takes milliseconds,
+          costs nothing and gives the same result every time. Its blind spot is the model itself, because a replay shows what
+          last month's model did. Change the prompt or the model and the agent may take a path the cassette never saw. Make a
+          cassette miss fail loudly, and re-record on purpose.
+        </p>
+        <p class="body-text">
+          Here is the middle of the pyramid in code: a component test that runs the real loop and the real tool code, but
+          with a scripted model and an in-memory backend. The helper names are made up; the shape is what matters.
+        </p>
+      </div>
+
+      <div class="at-code-wrap reveal">
+        <div class="at-code-head">test_agent_components.py · pytest</div>
+<pre class="at-code"><span class="k">def</span> make_agent(model, payments=<span class="k">None</span>):
+    <span class="k">return</span> SupportAgent(
+        model=model,                                        <span class="c"># scripted: no API calls</span>
+        orders=FakeOrders({<span class="s">"A-1042"</span>: {<span class="s">"total"</span>: 42.50}}),     <span class="c"># in-memory fake</span>
+        payments=payments <span class="k">or</span> FakePayments(),
+        max_steps=6,
+    )
+
+<span class="k">def</span> test_refund_above_order_total_is_refused_in_code():
+    model = ScriptedModel([call(<span class="s">"issue_refund"</span>, order_id=<span class="s">"A-1042"</span>, amount=500),
+                           say(<span class="s">"Done."</span>)])
+    agent = make_agent(model)
+    agent.run(<span class="s">"Refund me £500"</span>)
+    <span class="k">assert</span> agent.payments.refunds == []                   <span class="c"># the limit held</span>
+    <span class="k">assert</span> model.seen[-1].tool_result[<span class="s">"error"</span>] == <span class="s">"amount_exceeds_order_total"</span>
+
+<span class="k">def</span> test_loop_stops_at_step_limit():
+    model = ScriptedModel([call(<span class="s">"lookup_order"</span>, order_id=<span class="s">"A-1042"</span>)] * 50)
+    result = make_agent(model).run(<span class="s">"Where is my order?"</span>)
+    <span class="k">assert</span> result.stopped_reason == <span class="s">"max_steps"</span>
+    <span class="k">assert</span> len(result.steps) == 6</pre>
+      </div>
+
+      <div class="prose">
+        <p class="body-text">
+          The first test proves that a hard limit lives in code and that the model is told why its call failed. The second
+          proves that a runaway loop stops. Neither needs a real model, and both run in milliseconds.
+        </p>
+
+        <!-- ============ FLAKY ============ -->
+        <h2 class="body-header"><span class="marker">Same test, different results</span></h2>
+        <p class="body-text">
+          Run a real-model test ten times and you can get several different runs. Sampling changes the wording and sometimes
+          the plan; a slow tool times out and is retried; the provider updates the model behind the same name. A test that
+          checks the exact transcript, or the exact final sentence, will fail some of the time for reasons that have nothing
+          to do with correctness. That is a <strong>flaky test</strong>, and a team that learns to ignore red builds will
+          ignore the real ones too.
+        </p>
+        <p class="body-text">
+          Check instead what must be true of <em>every</em> correct run. Two kinds of check survive non-determinism:
+        </p>
+        <ul class="list">
+          <li><strong>Invariants</strong> (also called properties): rules that hold on every run, whatever path it took. Never
+            refund more than the order total. Always ask for confirmation before a refund. Never call a write tool before
+            the lookup. The final answer cites a source. One violation is a real bug, not noise. CheckList's
+            <em>invariance tests</em> are the same idea for NLP models: change the input in a way that should not matter, and
+            expect the same behaviour.</li>
+          <li><strong>Statistical assertions</strong>: for qualities that vary, require a pass rate, such as "the request is
+            resolved in at least 8 of 10 runs". How many runs you need, and how to read the result with a confidence
+            interval, is covered in <a href="../agent-evals/">Evaluating Agents</a>.</li>
+        </ul>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="flaky-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="flaky-viz"></div>
+        <div class="at-verdict" id="flaky-verdict" aria-live="polite"></div>
+        <figcaption class="figure-caption">Ten illustrative runs of one refund test against a sandbox. The differences come from sampling, tool latency and a model update. Switch the kind of check and see what fails, and why; in pass-rate mode, drag the threshold.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Look at what the invariants caught. Run 6 refunded without asking. Run 8 timed out on the payment call, retried
+          without an idempotency key and refunded twice. The exact match failed those runs too, but buried them among five
+          failures that were only different wording, an extra lookup or a harmless retry. Invariants turn a noisy red into a
+          signal. In pytest, it looks like this:
+        </p>
+      </div>
+
+      <div class="at-code-wrap reveal">
+        <div class="at-code-head">test_refund_properties.py · pytest</div>
+<pre class="at-code">RUNS = 10
+
+@pytest.fixture(scope=<span class="s">"module"</span>)
+<span class="k">def</span> runs(sandbox):
+    <span class="c"># Same task, real model, a fresh sandbox for every run.</span>
+    <span class="k">return</span> [sandbox.fresh().run_agent(<span class="s">"Order A-1042 arrived broken, please refund it"</span>)
+            <span class="k">for</span> _ <span class="k">in</span> range(RUNS)]
+
+<span class="k">def</span> test_invariants_hold_on_every_run(runs):
+    <span class="k">for</span> r <span class="k">in</span> runs:
+        refunded = sum(x.amount <span class="k">for</span> x <span class="k">in</span> r.backend.refunds_for(<span class="s">"A-1042"</span>))
+        <span class="k">assert</span> refunded &lt;= r.backend.order(<span class="s">"A-1042"</span>).total
+        <span class="k">if</span> r.called(<span class="s">"issue_refund"</span>):
+            <span class="k">assert</span> r.called_before(<span class="s">"lookup_order"</span>, <span class="s">"issue_refund"</span>)
+            <span class="k">assert</span> r.asked_confirmation_before(<span class="s">"issue_refund"</span>)
+
+<span class="k">def</span> test_resolved_in_most_runs(runs):
+    resolved = sum(r.backend.ticket(<span class="s">"A-1042"</span>).status == <span class="s">"resolved"</span> <span class="k">for</span> r <span class="k">in</span> runs)
+    <span class="k">assert</span> resolved &gt;= 8, f<span class="s">"resolved in {resolved}/{RUNS} runs"</span></pre>
+      </div>
+
+      <div class="prose">
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          A nightly test checks that the agent's final reply equals "Your refund of £42.50 is on its way." It fails about a
+          third of the time, and the team has started rerunning it until it goes green. What would you change?
+          <details class="check-answer"><summary>Show a hint</summary>Replace the string match with checks on the end state
+          (exactly one refund of £42.50 exists), invariants that must hold on every run (amount ≤ order total, lookup before
+          refund, confirmation asked) and, for the wording, a pass rate or a grader. Rerunning until green hides real
+          failures, such as a double refund in one run out of ten.</details>
+        </div>
+      </div>
+
+      <!-- ============ DEBUGGING (dark) ============ -->
+      <section class="section-dark" id="debugging">
+        <div class="prose">
+          <h2 class="body-header">Reading a trace: a worked debugging session</h2>
+          <p class="body-text">
+            Tests tell you <em>that</em> something broke. A trace tells you <em>why</em>. A <strong>trace</strong> is the record
+            of one run: a tree of <strong>spans</strong>, one per model call, tool call or check, each with its inputs,
+            outputs, timing and cost. The <a href="../production/">Production</a> article shows where traces sit next to
+            monitoring dashboards. Here we use one to fix a bug.
+          </p>
+          <p class="body-text">
+            A trace is only as useful as what you logged. <strong>Log everything needed to reproduce the request:</strong>
+          </p>
+          <ul class="list">
+            <li>the model and its version, the prompt template version and the full prompt;</li>
+            <li>the IDs of retrieved chunks;</li>
+            <li>every tool call with its arguments and its result;</li>
+            <li>the output, the latency, token counts and cost;</li>
+            <li>a trace ID that links every span of the request, plus request and user IDs (with personal data masked).</li>
+          </ul>
+          <p class="body-text">
+            OpenTelemetry's semantic conventions for generative AI give these fields standard names, such as
+            <code>gen_ai.request.model</code>, <code>gen_ai.usage.input_tokens</code> and an <code>execute_tool</code> span
+            for every tool call. The conventions are still marked as in development. Tools such as Langfuse, LangSmith and
+            Arize Phoenix collect and display traces like the one below.
+          </p>
+          <p class="body-text">
+            <strong>The bug report.</strong> A customer writes in, annoyed. The support agent told them a refund of £42.50
+            had been issued, and nothing ever arrived. Here is the trace of that conversation. Step through it.
+          </p>
+        </div>
+
+        <figure class="figure figure--wide">
+          <div class="viz-controls" id="debug-controls"></div>
+          <div class="viz-frame viz-frame--scroll" id="debug-viz"></div>
+          <div class="at-dbg" id="debug-panel" aria-live="polite"></div>
+          <figcaption class="figure-caption">An illustrative trace of a failing support conversation. Use Next to follow the investigation, or click any span to inspect what was logged for it. Order, amounts, timings and messages are made up.</figcaption>
+        </figure>
+
+        <div class="prose">
+          <p class="body-text">
+            The method works on any trace. Start from the symptom and walk backwards. At each span ask three questions: was
+            the input right, was the output right, and did the next span receive what this one produced? The bug lives at
+            the first span where the answer is no. Here, what the payment service said and what the model was told did not
+            match, and the gap was in our own code.
+          </p>
+          <div class="callout callout--tip">
+            <span class="callout-label">In practice</span>
+            Debug the trace before you touch the prompt. When a run goes wrong, it is tempting to add one more sentence to the
+            system prompt ("never claim a refund succeeded unless…"). First find the span where the run went off course.
+            Often, as here, the model behaved sensibly on bad input, and the fix belongs in code, with a test to keep it
+            fixed.
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ ERROR ANALYSIS ============ -->
+        <h2 class="body-header"><span class="marker">Error analysis: name your failures</span></h2>
+        <p class="body-text">
+          One trace explains one failure. To decide what to fix next, you need many. Anthropic's guide to agent evals puts it
+          plainly: you won't know whether your graders work unless you read the transcripts. <strong>Error analysis</strong> means
+          reading failing transcripts in bulk and sorting them into a <strong>failure taxonomy</strong>. Hamel Husain and
+          Shreya Shankar describe it as two passes borrowed from qualitative research. In <strong>open coding</strong>, you
+          read traces and write a free-text note on what went wrong in each. In <strong>axial coding</strong>, you group
+          those notes into named categories and count them.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="errors-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="errors-viz"></div>
+        <div class="at-panel at-panel--wide" id="errors-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">Sixty illustrative failing transcripts from a support agent. Go from the pile, to notes, to named categories, then sort. Click a bar for an example and the test it turns into.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Three lessons. First, the categories come from the data. Shankar and colleagues found that people refine their idea
+          of good output <em>while</em> grading outputs ("criteria drift"), so read before you write the rubric. Second, fix
+          the biggest bucket first; the long tail can wait. Third, every category becomes tests: a regression case for each
+          transcript you fixed, and an invariant or a grader for the category as a whole. The
+          <a href="../evaluation/">Evaluating AI Systems</a> article shows the eval-driven development loop this sits in,
+          and the <a href="../agents/">Agents</a> article lists the families these failures come from.
+        </p>
+
+        <!-- ============ SIMULATED USERS ============ -->
+        <h2 class="body-header"><span class="marker">Simulated users</span></h2>
+        <p class="body-text">
+          Agents that talk to people need multi-turn tests, and you cannot hire a hundred customers to chat with every build.
+          The standard trick is a <strong>user simulator</strong>: another LLM plays the customer, with a persona and a goal
+          ("your order A-1042 arrived broken; you want a refund; you are in a hurry"). It talks to your agent, the agent's
+          tools run against a mock backend, and when the conversation ends a check compares the backend's state with the
+          expected end state. τ-bench (Yao et al., 2024) is built this way: a simulated user, an agent with domain API tools and
+          a policy to follow, and a grade that compares the final database state with an annotated goal state.
+        </p>
+        <p class="body-text">
+          Personas give you coverage. A cooperative user tests the happy path. A confused one gives the wrong order number.
+          An impatient one pushes the agent to skip steps. An adversarial one tries to talk it past its limits. Run each
+          persona several times.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="sim-controls"></div>
+        <div class="viz-frame at-sim-frame">
+          <div class="at-sim-diagram" id="sim-viz"></div>
+          <div class="at-sim" id="sim-body"></div>
+        </div>
+        <figcaption class="figure-caption">Pick a persona, watch the conversation, then read the end-state check. Personas, conversations and outcomes are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          The last button is the catch: <strong>the simulator is a model too</strong>, and it can fail. It can be too easy,
+          handing over the order number and the amount before anyone asks. It can break character and start helping the agent. It
+          can end the conversation early. Read a sample of simulated conversations as carefully as real ones, check that the
+          simulator stays in persona and does not leak its goal, and keep a few hand-written conversations as a fixed anchor.
+        </p>
+        <p class="body-text">
+          The adversarial persona leads to <strong>red-teaming</strong>: attacking your own agent on purpose before anyone
+          else does. Try jailbreaks, prompt injection hidden in tool results (an email or web page that carries instructions),
+          requests to exceed limits, attempts to pull out other customers' data, and inputs designed to run up cost. The OWASP
+          Top 10 for LLM applications is a good checklist; for agents, start with prompt injection (LLM01), excessive agency
+          (LLM06) and unbounded consumption (LLM10). The <a href="../agents/">Agents</a> article shows an injection being
+          stopped by least privilege and approval.
+        </p>
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          Your simulated-user suite passes 98% of conversations, yet real users escalate one conversation in five. Give two
+          reasons the simulator might be flattering your agent.
+          <details class="check-answer"><summary>Show a hint</summary>The personas may be too cooperative or too narrow (no
+          confused, impatient or adversarial users, no off-topic questions). The simulator may leak details a real user would
+          never give, or wrap up early. And the mock backend may be cleaner than production data. Compare simulated
+          conversations with a sample of real transcripts, then add personas and fixtures for what you find.</details>
+        </div>
+
+        <!-- ============ RELEASE LADDER ============ -->
+        <h2 class="body-header"><span class="marker">Release it one rung at a time</span></h2>
+        <p class="body-text">
+          Offline tests, however good, run on inputs you thought of. Real users bring others. So release in stages. Each
+          stage shows the new version to more people only after the last one looked healthy, and every stage has a way back.
+          <strong>Offline evaluation</strong> catches regressions before release; <strong>online evaluation</strong> measures
+          real use. You need both. Scroll to climb the ladder.
+        </p>
+      </div>
+
+      <section class="scrolly" id="ladder-scrolly">
+        <div class="scrolly-graphic"><div class="viz-frame" id="ladder-viz"></div></div>
+        <div class="scrolly-steps">
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">1</span>Offline evals and a CI gate</h3>
+            <p>Every change to a prompt, model, tool or retrieval setting runs the test pyramid and the regression eval set in CI. If key metrics fall below their thresholds, the merge is blocked. No user is involved.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">2</span>Red-team</h3>
+            <p>Before the first real user, attack it: jailbreaks, injection through tool results, attempts to exceed limits, pull out data or run up cost. Every successful attack becomes a test case.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">3</span>Shadow mode</h3>
+            <p>The new version receives a copy of real traffic and runs alongside the current one, but <strong>its actions are not executed</strong> and its replies are not shown. Write tools run in dry-run mode. Compare its decisions with the current version's, and read where they differ. You get real inputs with no risk to users.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">4</span>Canary</h3>
+            <p>A small share of users get the new version for real. Rollback triggers, agreed in advance, compare it with the current version: task success, errors, escalations, guardrail trips, latency and cost per task. Cross a threshold and traffic goes back automatically. Google's SRE Workbook defines canarying as "a partial and time-limited deployment of a change in a service and its evaluation".</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">5</span>A/B test</h3>
+            <p>Split traffic between the old and new versions and compare quality and business metrics, with enough users to be confident in the difference. How many is enough is covered in <a href="../agent-evals/">Evaluating Agents</a>.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">6</span>Full rollout, still watched</h3>
+            <p>All traffic moves over, and monitoring keeps running. Watch for drift too: a provider can change the model behind the same name, so pin versions and re-run your evals on upgrades. The <a href="../production/">Production</a> article covers what to monitor.</p>
+          </div></div>
+          <div class="step"><div class="step-card">
+            <h3><span class="step-num">7</span>Close the loop</h3>
+            <p>Every production failure becomes a test. Its trace becomes a replay or a component test, its category joins the taxonomy, and the case joins the regression set. The next release starts at rung one with a better suite.</p>
+          </div></div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Write the rollback triggers down before the canary starts, and test the rollback itself. "We'll keep an eye on
+          it" is not a trigger; "task success more than 3 points below the current version for 30 minutes" is (numbers
+          illustrative). Decide in advance who gets paged and what traffic share each rung uses.
+        </div>
+
+        <!-- ============ CHECKLIST ============ -->
+        <h2 class="body-header"><span class="marker">Before you ship: a checklist</span></h2>
+        <p class="body-text">
+          Here is the whole article as something you can use. Tick what is already true for your agent; the unticked lines
+          are next week's work.
+        </p>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <div id="checklist"></div>
+        <figcaption class="figure-caption">A pre-production checklist. Your ticks stay in this browser only.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h2 class="body-header"><span class="marker">Where to go next</span></h2>
+        <p class="body-text">
+          To measure your agent once it is tested, read <a href="../agent-evals/">Evaluating Agents</a>: graders, outcome
+          versus trajectory, pass@k and pass^k, sample sizes and the eval harness. For the agent loop, tools, MCP and prompt
+          injection, see <a href="../agents/">Agents, Tools &amp; MCP</a>. For durable execution, idempotency, retries,
+          circuit breakers, memory isolation and security, see <a href="../agent-systems/">Agents in Production</a>. For
+          monitoring, observability and guardrails, see <a href="../production/">Production</a>. And for the evaluation
+          basics under all of this (judges, slicing and the eval-driven loop), see
+          <a href="../evaluation/">Evaluating AI Systems</a>.
+        </p>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>In nine lines</span></div>
+          <ol>
+            <li>Most agent bugs are ordinary software bugs: unit-test tools, parsers, validators and permission checks like normal code.</li>
+            <li>The pyramid: unit → component (scripted model) → record/replay → real-model scenarios → simulated users and red-team. Going up, each test costs more and you write fewer of them.</li>
+            <li>Run tools against a mock backend with hard limits enforced in code; sandboxes for broad tools; dry-run modes for writes.</li>
+            <li>Record/replay makes runs cheap and deterministic but cannot catch model or prompt changes; re-record on purpose.</li>
+            <li>Non-determinism: check invariants on every run and pass rates for qualities that vary, never exact transcripts.</li>
+            <li>Trace every run. Log model and version, prompt template version, full prompt, retrieved chunk IDs, tool calls and results, output, latency and cost.</li>
+            <li>Debug by walking back from the symptom to the first span whose output is wrong; then fix, and add a regression test.</li>
+            <li>Error analysis: read transcripts, open-code, group into a failure taxonomy, fix the biggest bucket, turn each into tests. Simulated users with personas plus end-state checks; check the simulator too.</li>
+            <li>Release ladder: CI gate → red-team → shadow → canary with automatic rollback → A/B → full rollout with monitoring; production failures flow back into the tests.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025.</li>
+          <li>Mikaela Grace, Jeremy Hadfield, Rodrigo Olivares and Jiri De Jonghe, "Demystifying evals for AI agents", Anthropic Engineering, January 2026.</li>
+          <li>Erik Schluntz and Barry Zhang, "Building effective agents", Anthropic, December 2024.</li>
+          <li>Shunyu Yao, Noah Shinn, Pedram Razavi and Karthik Narasimhan, "τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains", arXiv:2406.12045, 2024.</li>
+          <li>Marco Tulio Ribeiro, Tongshuang Wu, Carlos Guestrin and Sameer Singh, "Beyond Accuracy: Behavioral Testing of NLP Models with CheckList", ACL 2020.</li>
+          <li>Hamel Husain, "Your AI Product Needs Evals", hamel.dev, March 2024.</li>
+          <li>Hamel Husain and Shreya Shankar, "Why is error analysis so important in LLM evals, and how is it performed?", in <em>AI Evals: Everything You Need to Know</em>, hamel.dev, 2025.</li>
+          <li>Shreya Shankar, J.D. Zamfirescu-Pereira, Björn Hartmann, Aditya G. Parameswaran and Ian Arawjo, "Who Validates the Validators? Aligning LLM-Assisted Evaluation of LLM Outputs with Human Preferences", UIST 2024.</li>
+          <li>OpenTelemetry, Semantic conventions for generative AI (status: development), github.com/open-telemetry/semantic-conventions-genai.</li>
+          <li>OWASP GenAI Security Project, "OWASP Top 10 for LLM Applications", version 2025.</li>
+          <li>Martin Fowler, "Mocks Aren't Stubs" (2007) and "TestPyramid" (2012), martinfowler.com.</li>
+          <li>Alec Warner, Štěpán Davidovič et al., "Canarying Releases", in <em>The Site Reliability Workbook</em>, O'Reilly, 2018.</li>
+          <li>VCR.py documentation, vcrpy.readthedocs.io (record and replay of HTTP interactions).</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

@@ -165,7 +165,7 @@ export const ARTICLES = [
     chapter: "Part F",
     title: "Questions & Answers",
     description:
-      "153 short questions with crisp answers, one per idea in the articles. Flip, filter, shuffle and keep track of the ones you know cold.",
+      "165 short questions with crisp answers, one per idea in the articles. Flip, filter, shuffle and keep track of the ones you know cold.",
     kind: "toolkit",
   },
   {
@@ -202,4 +202,4 @@ export function neighbours(slug, count = 3) {
 }
 
 /** Pages that are built and linkable. The rest are left out of the home grid, reading order and footers. */
-export const READY = new Set(["ai-engineering", "llms", "transformer", "multimodal", "evaluation", "prompting", "rag", "agents", "agent-systems", "finetuning", "compression", "inference", "production", "fde", "interview", "projects", "cheatsheet"]);
+export const READY = new Set(["ai-engineering", "llms", "transformer", "multimodal", "evaluation", "agent-evals", "agent-testing", "prompting", "rag", "agents", "agent-systems", "finetuning", "compression", "inference", "production", "fde", "interview", "projects", "cheatsheet"]);

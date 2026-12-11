@@ -287,6 +287,23 @@ export const GLOSSARY = [
   "Subagent — specialised agent given a bounded task, with clear inputs, outputs and permissions.",
   "Vector database — stores embeddings plus metadata and serves similarity search.",
   "ViT — vision transformer; splits an image into patches and treats each as a token.",
+  // From the agent evaluation and testing articles.
+  "Agent harness — the code around a model that makes it an agent: loop, tools, prompts, context management, guardrails (the scaffold).",
+  "Evaluation harness — runs a suite: a clean environment per trial, timeouts, full transcripts, graders and a report.",
+  "pass@k / pass^k — chance that at least one of k trials succeeds / that all k succeed.",
+  "Task / trial / grader — a test with a success check / one attempt at it / logic that scores one aspect of the attempt.",
+  "Trajectory — the path of an agent run: which tools, with which arguments, in what order (the outcome is the end state).",
+  "Regression / capability suite — tasks the agent already solves, gating merges / tasks it cannot yet do reliably, tracking progress.",
+  "Cohen’s κ — agreement corrected for chance; used to check an LLM judge against human labels.",
+  "Test double — a stand-in for a real system in tests: a stub returns canned answers, a fake is a simplified working version, a mock checks how it was called.",
+  "Record / replay — save every model and tool response from one real run (a cassette) and play it back: fast and repeatable, blind to model or prompt changes.",
+  "Invariant — a rule every correct run must satisfy whatever path it took, e.g. never refund more than the order total.",
+  "Trace / span — the record of one run / one step in it (model call, tool call, check) with inputs, outputs, timing and cost.",
+  "Error analysis — read failing transcripts, note what went wrong (open coding), group notes into named categories (axial coding), then count.",
+  "Simulated user — an LLM playing a customer with a persona and a goal, used for multi-turn tests; check the simulator too.",
+  "Dry-run mode — a write tool checks the request and logs what it would do, without doing it.",
+  "Shadow mode — the new version runs on a copy of real traffic; its actions are not executed and its replies not shown.",
+  "Canary release — a small share of users get the new version, with rollback triggers agreed in advance.",
 ].map((line) => {
   const i = line.indexOf(" — ");
   return { term: line.slice(0, i), def: line.slice(i + 3) };

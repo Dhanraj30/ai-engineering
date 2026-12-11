@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+<defs><pattern id="g" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgba(0,0,0,0.07)"/></pattern></defs>
+<style>
+  text{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;fill:#232f3e}
+  .lab{font-size:22px;letter-spacing:2px}
+  .mono{font-family:Menlo,Consolas,monospace;font-weight:700}
+  .s{stroke:#232f3e;stroke-width:4}
+  .t{stroke:#232f3e;stroke-width:2.5}
+  @media (prefers-reduced-motion: reduce){*{animation:none!important}}
+.lens{animation:lens 5s ease-in-out infinite}
+     @keyframes lens{0%{transform:translate(260px,190px)}45%,80%{transform:translate(605px,354px)}100%{transform:translate(260px,190px)}}
+     .bad{animation:bad 5s steps(1) infinite}@keyframes bad{0%,44%{fill:#d4dada}45%,100%{fill:#df2a5d}}</style>
+<rect width="800" height="500" fill="#fff"/><rect width="800" height="500" fill="url(#g)"/>
+<path d="M120 90 V450 M120 450 H700" class="s" fill="none"/><rect x="130" y="110" width="560" height="40" fill="#d4dada" class="t"/><text class="mono" x="140" y="137" font-size="18">agent run</text><rect x="150" y="166" width="150" height="40" fill="#f46ebb" class="t"/><text class="mono" x="160" y="193" font-size="18">llm</text><rect x="310" y="222" width="110" height="40" fill="#7ce8f4" class="t"/><text class="mono" x="320" y="249" font-size="18">tool</text><rect x="430" y="278" width="120" height="40" fill="#f46ebb" class="t"/><text class="mono" x="440" y="305" font-size="18">llm</text><rect x="560" y="334" width="80" height="40" fill="#df2a5d" class="t bad"/><text class="mono" x="570" y="361" font-size="18">tool ✗</text><rect x="650" y="390" width="40" height="40" fill="#f46ebb" class="t"/>
+     <g class="lens"><circle cx="0" cy="0" r="46" fill="rgba(255,255,255,.35)" class="s"/><path d="M33 33 L70 70" class="s" stroke-width="10"/></g>
+     <text class="lab" x="700" y="80" text-anchor="end">TRACE</text>
+</svg>

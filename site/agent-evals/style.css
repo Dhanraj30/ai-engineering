@@ -1,0 +1,200 @@
+/* Page-specific styles for "Evaluating Agents". */
+
+.ae-subhead {
+  margin-top: 2.75rem;
+  font-size: 1.05rem;
+}
+
+/* White halos read as smudges on the dark section: use the background colour there. */
+.section-dark .halo {
+  stroke: var(--ink-dark);
+}
+
+/* ---------- Code blocks (task file, harness sketch) ---------- */
+.ae-code {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  border: 3px solid var(--ink);
+  border-left: 6px solid var(--magenta);
+  background: var(--white);
+  background-image: var(--grid-paper);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.ae-code .c {
+  color: #5b6b7c;
+  font-style: italic;
+}
+
+.ae-code .k {
+  color: var(--aqua);
+  font-weight: 600;
+}
+
+.ae-code .s {
+  color: #b3366f;
+}
+
+.ae-code .f {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ae-code .n {
+  color: #b35900;
+}
+
+.ae-code--dark {
+  margin: 1.5rem auto 1.75rem;
+  border-color: rgba(241, 243, 243, 0.35);
+  border-left-color: var(--banana);
+  background: #0f1622;
+  background-image: none;
+  color: var(--paper);
+}
+
+.ae-code--dark .c {
+  color: #93a3b3;
+}
+
+.ae-code--dark .k {
+  color: var(--cyan);
+}
+
+.ae-code--dark .s {
+  color: var(--pink);
+}
+
+.ae-code--dark .f {
+  color: var(--banana);
+}
+
+.ae-code--dark .n {
+  color: var(--orange);
+}
+
+/* ---------- Info panels under figures ---------- */
+.ae-info {
+  margin-top: 0.75rem;
+  padding: 0.85rem 1.1rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.ae-info--two {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 0.6rem 1.6rem;
+}
+
+.ae-info h4 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-heavy);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ae-info ol,
+.ae-info ul {
+  margin: 0;
+  padding-left: 1.6em;
+}
+
+.ae-info li + li {
+  margin-top: 0.25em;
+}
+
+.ae-info li::marker {
+  font-family: var(--font-heavy);
+  font-weight: 900;
+}
+
+.ae-info .is-bad li::marker {
+  color: var(--rose);
+}
+
+.ae-info .is-rec li::marker {
+  color: var(--aqua);
+}
+
+.ae-info p {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .ae-info--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Definition strip for the vocabulary diagram. */
+.ae-def {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+  min-height: 3.6rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem 1.1rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+  box-shadow: 6px 6px 0 var(--banana);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.ae-def b {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  background: var(--ink);
+  color: var(--white);
+  font-family: var(--font-heavy);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 700px) {
+  .ae-def {
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+}
+
+/* Clickable SVG parts (vocabulary diagram). */
+.ae-part {
+  cursor: pointer;
+  outline: none;
+}
+
+.ae-part:focus-visible .ae-hit {
+  stroke: var(--orange);
+  stroke-width: 4;
+}
+
+/* Toggle buttons used as switches. */
+.ae-toggle.is-active::before {
+  content: "✓ ";
+}
+
+/* Check-yourself answers. */
+.check-answer {
+  margin-top: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.check-answer summary {
+  font-weight: 700;
+  cursor: pointer;
+}

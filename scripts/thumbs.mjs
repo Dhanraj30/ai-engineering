@@ -395,5 +395,57 @@ thumbs.cheatsheet = frame(
   );
 }
 
+/* 18. Evaluating agents: tasks × trials, graded */
+{
+  const rows = [
+    [1, 1, 1, 1, 1],
+    [1, 0, 1, 1, 0],
+    [0, 0, 1, 0, 0],
+    [1, 1, 1, 0, 1],
+  ];
+  const cells = rows
+    .flatMap((row, i) =>
+      row.map((ok, j) => {
+        const x = 230 + j * 92;
+        const y = 120 + i * 78;
+        return `<g class="mk" style="animation-delay:${(i * 5 + j) * 0.18}s"><rect x="${x}" y="${y}" width="72" height="60" fill="${ok ? C.mint : C.salmon}" class="t"/><text x="${x + 36}" y="${y + 42}" font-size="32" text-anchor="middle">${ok ? "✓" : "✗"}</text></g>`;
+      })
+    )
+    .join("");
+  const labels = rows.map((_, i) => `<rect x="80" y="${120 + i * 78}" width="120" height="60" fill="${C.peach}" class="t"/><text class="mono" x="140" y="${158 + i * 78}" font-size="20" text-anchor="middle">task ${i + 1}</text>`).join("");
+  thumbs["agent-evals"] = frame(
+    `${labels}${cells}<text class="lab" x="230" y="95">TRIAL 1 → 5</text>
+     <text class="lab" x="720" y="455" text-anchor="end">PASS^K ≤ PASS@K</text>`,
+    `.mk{transform-box:fill-box;transform-origin:center;animation:mk 5s ease-out infinite}
+     @keyframes mk{0%,6%{transform:scale(0)}14%,88%{transform:scale(1)}100%{transform:scale(0)}}`
+  );
+}
+
+/* 19. Testing & debugging agents: a trace waterfall with one failing span */
+{
+  const spans = [
+    [0, 0, 560, C.stone, "agent run"],
+    [1, 20, 150, C.magenta, "llm"],
+    [1, 180, 110, C.cyan, "tool"],
+    [1, 300, 120, C.magenta, "llm"],
+    [1, 430, 80, C.rose, "tool ✗"],
+    [1, 520, 40, C.magenta, ""],
+  ];
+  const bars = spans
+    .map(([lvl, x, w, fill, l], i) => {
+      const y = 110 + i * 56;
+      return `<rect x="${130 + x}" y="${y}" width="${w}" height="40" fill="${fill}" class="t${fill === C.rose ? " bad" : ""}"/>${l ? `<text class="mono" x="${140 + x}" y="${y + 27}" font-size="18">${l}</text>` : ""}`;
+    })
+    .join("");
+  thumbs["agent-testing"] = frame(
+    `<path d="M120 90 V450 M120 450 H700" class="s" fill="none"/>${bars}
+     <g class="lens"><circle cx="0" cy="0" r="46" fill="rgba(255,255,255,.35)" class="s"/><path d="M33 33 L70 70" class="s" stroke-width="10"/></g>
+     <text class="lab" x="700" y="80" text-anchor="end">TRACE</text>`,
+    `.lens{animation:lens 5s ease-in-out infinite}
+     @keyframes lens{0%{transform:translate(260px,190px)}45%,80%{transform:translate(605px,354px)}100%{transform:translate(260px,190px)}}
+     .bad{animation:bad 5s steps(1) infinite}@keyframes bad{0%,44%{fill:${C.stone}}45%,100%{fill:${C.rose}}}`
+  );
+}
+
 for (const [slug, svg] of Object.entries(thumbs)) writeFileSync(resolve(OUT, `${slug}.svg`), svg);
 console.log(`wrote ${Object.keys(thumbs).length} thumbnails to ${OUT}`);
