@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Smaller, Cheaper Models · AIE</title>
+    <meta name="description" content="A visual, interactive explanation of model compression: quantisation in practice, pruning, low-rank factorisation, knowledge distillation, and routing requests to small language models." />
+    <meta property="og:title" content="Smaller, Cheaper Models" />
+    <meta property="og:description" content="Pruning, low-rank tricks, knowledge distillation and small language models: shrink what you serve, and route each request to the smallest model that does the job." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Smaller, Cheaper Models</h1>
+        <p class="hero-sub">Quantise it, prune it, factorise it, distil it, or send the easy requests to a smaller model. How to shrink what you serve, and how to tell whether the shrinking paid off.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          The model that wins your evals is rarely the one you should serve as it stands. Every request pays for its size:
+          memory to hold the weights, bandwidth to stream them through the chip for every token, and money for every call.
+          This article is about <strong>shrinking what you serve</strong>.
+        </p>
+        <p class="body-text">
+          Two neighbouring articles cover the ground on either side. <a href="../finetuning/">Finetuning &amp; Dataset
+          Engineering</a> explains the number formats (FP16, BF16, INT8, INT4) and LoRA. <a href="../inference/">Inference
+          Optimization</a> explains how the serving system gets faster: batching, the KV cache, speculative decoding. Here
+          the model itself gets smaller, or the request goes to a smaller model.
+        </p>
+        <p class="body-text">
+          There are two routes. <strong>Compress</strong> the model you already have: quantisation (fewer bits per weight),
+          pruning (fewer weights), low-rank factorisation and weight sharing (fewer independent numbers). Or
+          <strong>use a smaller model</strong>: train one to imitate a big one (knowledge distillation), and send each
+          request to the smallest model that can handle it. The methods combine. You can distil a student, quantise it, and
+          put a router in front of it.
+        </p>
+        <div class="callout callout--oneline">
+          <strong>Compression only counts if the deployed system actually gets faster or cheaper</strong>, without an
+          unacceptable loss of quality. Track the compression ratio and the quality drop together, and check that your
+          runtime can exploit whatever you removed.
+        </div>
+
+        <!-- ============ QUANTISATION ============ -->
+        <h2 class="body-header"><span class="marker">Fewer bits per weight, in practice</span></h2>
+        <p class="body-text">
+          Quantisation stores weights, and sometimes activations or the KV cache, at lower precision. The formats themselves
+          are covered in <a href="../finetuning/">the finetuning article</a>; the arithmetic that matters here is short. A
+          parameter takes 4 bytes in FP32, 2 in FP16, 1 in INT8 and half a byte in INT4, so a 7-billion-parameter model's
+          weights need about
+        </p>
+        <div class="tex-block">7\text{B} \times \{4,\ 2,\ 1,\ 0.5\}\ \text{bytes} \;\approx\; 28,\ 14,\ 7,\ 3.5\ \text{GB}</div>
+        <p class="body-text">
+          That is idealised weight storage, <em>before</em> runtime overhead, the KV cache and quantisation metadata (the
+          scale factors stored alongside low-bit weights). It is also where the speed comes from. Generating one token at a
+          small batch size means reading every weight from memory once, so decode is limited by memory bandwidth: at batch
+          size 1, tokens per second can be at most bandwidth ÷ bytes read. On a GPU with about 2 TB/s, a 14 GB FP16 model
+          tops out near 140 tokens per second. At INT4 the ceiling rises about four times.
+        </p>
+        <p class="body-text">
+          It rises <em>if the hardware plays along</em>. Fewer bits only help if a kernel can work with them directly. If it
+          cannot, each layer's weights are first unpacked back to FP16 and then multiplied, and the extra memory traffic can
+          make the "smaller" model the slower one. Pick a precision, then switch the runtime.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="cmp-quant-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="cmp-quant"></div>
+        <p class="cmp-readout" id="cmp-quant-readout"></p>
+        <figcaption class="figure-caption">Weights only, in decimal GB (1 GB = 10⁹ bytes): the 7B numbers are from the notes. The ceiling uses the bandwidth rule above with about 2 TB/s. The dequantise-first path is a simplified, <b>illustrative</b> model (read the low-bit weights, write an FP16 copy, read it back); real runtimes land somewhere between the two extremes, and unpacking also costs arithmetic.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">Check yourself</span>
+          An INT4 copy of your model is a quarter of the size of the FP16 one, yet on your server it generates tokens more
+          slowly. How can that be?
+          <details class="check-answer"><summary>Show a hint</summary>Lower bit-width does not guarantee speed. Without a
+          native low-bit kernel for that hardware, weights are dequantised to FP16 before each multiply, which adds work and
+          memory traffic. And at large batch sizes decode becomes compute-bound, so reading fewer bytes saves little while the
+          unpacking still costs. Benchmark on the target hardware.</details>
+        </div>
+
+        <h3 class="body-header cmp-h3">Quantise after training, or during it?</h3>
+        <div class="cmp-two">
+          <div class="cmp-box cmp-box--a">
+            <h3>Post-training quantisation (PTQ)</h3>
+            <ul class="list">
+              <li>Quantise an <strong>already trained</strong> model, often with a small calibration set and no training run.</li>
+              <li>The common path for serving open models: GPTQ, AWQ, LLM.int8(), GGUF files for llama.cpp.</li>
+              <li>Quality loss is usually small at 8 bits and grows at 4 bits and below, and on sensitive tasks.</li>
+            </ul>
+          </div>
+          <div class="cmp-box cmp-box--b">
+            <h3>Quantisation-aware training (QAT)</h3>
+            <ul class="list">
+              <li><strong>Simulate low precision during training</strong> (or a finetuning phase) so the model learns to cope with the rounding.</li>
+              <li>Preserves more quality, especially at low bit-widths.</li>
+              <li>Costs a training run, the data for it and a pipeline to run it.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="body-text">
+          PTQ methods differ in which errors they choose to tolerate. <strong>LLM.int8()</strong> keeps the few outlier
+          feature dimensions in 16 bits and runs the rest in 8. <strong>GPTQ</strong> quantises a layer one column at a time
+          and nudges the not-yet-quantised weights to compensate for each rounding error, using approximate second-order
+          information. <strong>AWQ</strong> notices that a small share of weights matter most (those that meet large
+          activations) and scales them up before rounding so they lose less. Weight-only quantisation is the common case;
+          quantising activations as well gives more speed but is harder.
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Compare end-to-end quality, latency, throughput and memory on the hardware you will deploy to, not model file
+          size. Run your own eval set against the quantised model: an average over public benchmarks can hide a regression on
+          exactly the task you care about.
+        </div>
+
+        <!-- ============ PRUNING ============ -->
+        <h2 class="body-header"><span class="marker">Pruning: remove what matters least</span></h2>
+        <p class="body-text">
+          Pruning deletes weights, or whole structures, that contribute little. The classic recipe is simple: rank weights
+          by magnitude, zero the smallest, finetune briefly so the rest can compensate, and repeat (Han et al., 2015). For
+          large language models, where even a short retraining run is expensive, one-shot methods prune without it:
+          <strong>SparseGPT</strong> solves a layer-wise reconstruction problem, and <strong>Wanda</strong> simply scores
+          each weight by its magnitude times the size of the input activation it multiplies.
+        </p>
+        <p class="body-text">
+          The catch is in <em>what</em> you remove. Zero scattered individual weights and the matrix keeps its shape: unless
+          the runtime has sparse kernels, the hardware still multiplies every zero. Remove whole rows, attention heads or
+          channels and the matrix genuinely shrinks, so any hardware runs it faster. In between sits
+          <strong>2:4 semi-structured sparsity</strong>: in every group of four consecutive weights, two are zero, a regular
+          pattern that recent NVIDIA GPUs can accelerate.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="cmp-prune-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="cmp-prune"></div>
+        <figcaption class="figure-caption">A 16 × 32 weight matrix with <b>illustrative</b> values; darker means larger magnitude. <b>Unstructured</b> zeroes the smallest individual weights; <b>structured</b> removes the rows (output neurons) with the smallest norms, and with them the matching inputs of the next layer; <b>2:4</b> keeps the two largest of every four. The quality curves are illustrative shapes, not measurements: real curves depend on the model and on whether you finetune afterwards.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <div class="callout callout--tip">
+          <span class="callout-label">Check yourself</span>
+          What is the difference between structured and unstructured pruning, and which is more likely to make your service
+          faster next week without new kernels?
+          <details class="check-answer"><summary>Show a hint</summary>Unstructured pruning zeroes individual weights anywhere.
+          It keeps more quality at a given sparsity, but the matrices keep their shape, so you only gain speed with sparse
+          formats and kernels. Structured pruning removes whole units (channels, heads, layers), so the remaining dense
+          matrices are smaller and run faster on ordinary hardware, at a larger quality cost per weight removed.</details>
+        </div>
+
+        <!-- ============ LOW-RANK ============ -->
+        <h2 class="body-header"><span class="marker">Low-rank factorisation and weight sharing</span></h2>
+        <p class="body-text">
+          A weight matrix <span class="tex">W</span> of shape <span class="tex">d \times k</span> stores
+          <span class="tex">dk</span> numbers. If most of what it does happens along a few directions, two thin matrices
+          can stand in for it:
+        </p>
+        <div class="tex-block">W \approx UV, \qquad U \in \mathbb{R}^{d \times r},\quad V \in \mathbb{R}^{r \times k}, \qquad dk \;\longrightarrow\; r(d + k)</div>
+        <p class="body-text">
+          The best rank-<span class="tex">r</span> approximation comes from the singular value decomposition: keep the
+          <span class="tex">r</span> largest singular values and drop the rest. The error is exactly the energy in what you
+          dropped, so a matrix whose singular values fall away quickly compresses well. Slide the rank and watch both sides
+          of the trade.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="cmp-lowrank-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="cmp-lowrank"></div>
+        <figcaption class="figure-caption">An <b>illustrative</b> 24 × 24 matrix built with a fast-decaying spectrum (sky = negative, magenta = positive). The approximation is the truncated SVD, the best possible at each rank, and the error is computed exactly. Past <b>r = 12</b>, <span class="tex">r(d + k)</span> exceeds <span class="tex">d \times k</span> and the "compressed" form is bigger than the original.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Trained weight matrices are rarely this tidy. Their spectra often decay slowly, so factorising them costs quality
+          and usually needs finetuning to recover. That is why the idea is most famous somewhere else: <strong>LoRA</strong>
+          doesn't factorise the weights at all. It bets that the <em>update</em> learned during finetuning is low-rank,
+          <span class="tex">W' = W + BA</span>, and trains only the thin matrices (see the LoRA figures in
+          <a href="../finetuning/">the finetuning article</a>).
+        </p>
+        <p class="body-text">
+          <strong>Weight sharing</strong> stores one set of numbers and uses it in several places. Language models often tie
+          the input embedding matrix to the output projection. ALBERT reuses one set of transformer-layer weights in every
+          layer. Deep Compression clusters each layer's weights into a small codebook, so every weight is stored as a short
+          index into it. Sharing cuts storage, but not necessarily compute: a shared layer still runs every time it is used.
+        </p>
+      </div>
+
+      <!-- ============ DISTILLATION (dark) ============ -->
+      <section class="section-dark">
+        <div class="prose">
+          <h2 class="body-header">Knowledge distillation: learning from a teacher's near-misses</h2>
+          <p class="body-text">
+            Distillation trains a smaller <strong>student</strong> model to imitate a larger <strong>teacher</strong>. The
+            teacher can supply its full probability distributions (<em>soft targets</em>), plain labels, explanations, or
+            whole generated training examples. Soft targets carry the most information per example. Asked for the word after
+            "The cat sat on the", a teacher doesn't only say <em>mat</em>: it says <em>rug</em> is plausible,
+            <em>sofa</em> less so, and <em>banana</em> absurd. Hinton and colleagues called that ranking of wrong answers
+            <strong>dark knowledge</strong>.
+          </p>
+          <p class="body-text">
+            At the usual temperature most of it is invisible, because the top token takes almost all the probability.
+            Distillation softens both models' distributions with a temperature <span class="tex">T</span>:
+          </p>
+          <div class="tex-block">p_i^{(T)} = \frac{\exp(z_i / T)}{\sum_j \exp(z_j / T)}</div>
+        </div>
+        <figure class="figure figure--wide reveal">
+          <div class="viz-controls" id="cmp-distil-controls"></div>
+          <div class="viz-frame viz-frame--scroll" id="cmp-distil"></div>
+          <figcaption class="figure-caption"><b>Illustrative</b> logits for one next-token prediction. Raise <b>T</b> to reveal the teacher's near-misses, then train the student: each step is a gradient step on the combined loss below, applied directly to the student's logits. Try <b>α = 0</b> (hard label only): the student learns "mat" but never learns that "rug" is a better miss than "banana".</figcaption>
+        </figure>
+        <div class="prose">
+          <p class="body-text">
+            The usual objective mixes two terms: a KL divergence that pulls the student's softened distribution towards the
+            teacher's, and the ordinary cross-entropy against the true label <span class="tex">y</span>.
+          </p>
+          <div class="tex-block">\mathcal{L} = \alpha\, T^2\, \mathrm{KL}\!\left(p^{(T)}_{\text{teacher}} \,\middle\|\, p^{(T)}_{\text{student}}\right) + (1 - \alpha)\, \mathrm{CE}\!\left(y,\ p^{(1)}_{\text{student}}\right)</div>
+          <p class="body-text">
+            The <span class="tex">T^2</span> keeps the soft term's gradients on the same scale as the hard term's when you
+            change the temperature, because softening shrinks them by about <span class="tex">1/T^2</span>. At inference the
+            student runs at <span class="tex">T = 1</span>.
+          </p>
+          <div class="cmp-two cmp-two--dark">
+            <div class="cmp-box cmp-box--a">
+              <h3>Distil from the teacher's probabilities</h3>
+              <ul class="list">
+                <li>Needs the teacher's full output distribution, so usually an open model you run yourself.</li>
+                <li>Teacher and student must share a vocabulary (tokeniser) for token-level targets.</li>
+                <li>The richest signal per example: dark knowledge included.</li>
+              </ul>
+            </div>
+            <div class="cmp-box cmp-box--b">
+              <h3>Distil from generated examples</h3>
+              <ul class="list">
+                <li>The teacher writes answers (sometimes with reasoning) for your prompts; the student is finetuned on them like ordinary SFT data.</li>
+                <li>Works through an API, so it is the common route with large proprietary teachers.</li>
+                <li>Only as good as the prompts' coverage and your filtering. Check the teacher's terms of use first.</li>
+              </ul>
+            </div>
+          </div>
+          <p class="body-text">
+            Either way the student may not keep every capability the teacher had: it learns what your data covers, as well
+            as the teacher can show it. Distillation quality depends on <strong>data coverage</strong> and
+            <strong>teacher reliability</strong>. Small models also earn their keep inside bigger systems: speculative
+            decoding (see <a href="../inference/">Inference Optimization</a>) has a small draft model propose tokens for a
+            large one to check.
+          </p>
+          <div class="callout">
+            <span class="callout-label">Check yourself</span>
+            Describe the teacher–student setup. Why train the student on the teacher's softened probabilities rather than
+            only on the correct labels?
+            <details class="check-answer"><summary>Show a hint</summary>A larger teacher supervises a smaller student. Soft
+            targets show how the teacher ranks every wrong answer, so each example also teaches which outputs are similar,
+            not just which one is right. The KL term at temperature T carries that signal, usually mixed with the hard-label
+            cross-entropy.</details>
+          </div>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ SLMs & ROUTING ============ -->
+        <h2 class="body-header"><span class="marker">Small models, and routing to them</span></h2>
+        <p class="body-text">
+          A <strong>small language model</strong> (SLM) is a relatively compact language model that is cheaper and faster to
+          serve for narrower tasks. There is no universal parameter count that separates an SLM from an LLM; what matters is
+          whether it does <em>your</em> task well enough. Good candidates:
+        </p>
+        <ul class="list">
+          <li><strong>Classification</strong>: intent, topic, sentiment, spam.</li>
+          <li><strong>Extraction</strong>: fields from invoices, named entities, structured JSON from messy text.</li>
+          <li><strong>Routing</strong>: deciding which model, pipeline or human handles a request.</li>
+          <li><strong>Simple summarisation</strong>: short, single-document summaries.</li>
+        </ul>
+        <p class="body-text">
+          The practical architecture mixes sizes: route simple requests to a small model and complex ones to a stronger
+          model, then validate the outputs. Two shapes are common. A <strong>router</strong> looks at each request first and
+          picks a model; it is usually a small, fast classifier itself (see the router and gateway in
+          <a href="../production/">Production Architecture</a>). A <strong>cascade</strong> tries the small model first and
+          escalates to the large one only when a check fails: a validator, a schema check or a confidence score. FrugalGPT
+          studied cascades like this across LLM APIs; RouteLLM trains routers from human preference data.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="cmp-route-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="cmp-route"></div>
+        <figcaption class="figure-caption"><b>Illustrative</b> simulation over 2,000 requests whose difficulty skews easy. A small-model call costs 1 unit and 0.4 s, a large-model call 15 units and 2 s; the router's difficulty estimate is noisy, the cascade's check is imperfect, and the router's own cost is ignored. Every cascade request pays for the small attempt, and escalated ones pay for both.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          The two shapes fail differently. A router is only as good as its guess about difficulty: a hard request it misreads
+          as easy gets a cheap, wrong answer. A cascade sees the small model's actual answer before deciding, so it can catch
+          more mistakes, but an escalated request waits for two models and pays for both. Either way, the threshold is a
+          product decision: how much quality is a unit of cost worth?
+        </p>
+        <div class="callout callout--tip">
+          <span class="callout-label">Check yourself</span>
+          Why not send every request to the most capable model?
+          <details class="check-answer"><summary>Show a hint</summary>Cost and latency. Most traffic in a real product is easy,
+          and a frontier model answers easy requests no better than a small one while costing more and responding more
+          slowly. Send the hard tail to the big model and you keep most of the quality for a fraction of the bill. Confirm it
+          on your own eval set.</details>
+        </div>
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Use the smallest model that meets the task's quality and reliability requirements. Judge it on task-specific evals,
+          not on parameter count or general benchmarks, and keep measuring after launch: if traffic drifts towards harder
+          requests, a threshold tuned last month quietly sends too much to the small model.
+        </div>
+
+        <!-- ============ WHICH WHEN ============ -->
+        <h2 class="body-header"><span class="marker marker--magenta">Which technique when</span></h2>
+        <p class="body-text">
+          Start from the goal, not the technique. "Less memory", "faster responses", "cheaper per request" and "runs on a
+          phone" overlap, but they don't rank the techniques in the same order. Pick a goal.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="cmp-pick-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="cmp-pick"></div>
+        <p class="cmp-readout" id="cmp-pick-readout"></p>
+        <figcaption class="figure-caption">Judgement, not measurement: typical effects, which vary with the model, the hardware and the runtime. Three dots = a strong lever for that goal, none = little or no help. Quality risk and engineering effort are scored the same way.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          For a self-hosted model, quantisation is the biggest, easiest win for memory and decode speed, and the usual first
+          move. Distillation and structured pruning go further but cost a training run. For an API-based product, the levers
+          are routing and a distilled or finetuned small model for the high-volume tasks. Whatever you pick, finish the same
+          way: measure end-to-end latency, throughput, cost and task quality on the real deployment. Compression is a win only
+          when those numbers move.
+        </p>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>Smaller, cheaper models</span></div>
+          <ol>
+            <li>Compression cuts storage, memory or compute while keeping useful quality: quantisation, pruning, low-rank factorisation, weight sharing, distillation. They combine.</li>
+            <li>7B weights ≈ 28 / 14 / 7 / 3.5 GB at FP32 / FP16 / INT8 / INT4, before KV cache, overhead and metadata.</li>
+            <li>Lower bits don't guarantee speed: without kernel support, dequantisation adds work and traffic; at large batch sizes decode is compute-bound.</li>
+            <li>PTQ quantises a trained model (easy, common); QAT simulates quantisation during training (more quality, more cost).</li>
+            <li>Unstructured pruning leaves scattered zeros and needs sparse kernels to speed up; structured pruning removes whole rows, heads or channels; 2:4 keeps two of every four.</li>
+            <li>Low-rank: <span class="tex">W \approx UV</span>, <span class="tex">dk \to r(d+k)</span>, worth it only when the spectrum decays fast. LoRA makes the <em>update</em> low-rank, not the weights.</li>
+            <li>Distillation: a student imitates a teacher. Soft targets at temperature <span class="tex">T</span> carry dark knowledge; loss = <span class="tex">\alpha T^2\,\mathrm{KL} + (1-\alpha)\,\mathrm{CE}</span>. Or train on teacher-generated examples.</li>
+            <li>Use the smallest model that meets the bar: a router picks first; a cascade tries small first and escalates when a check fails.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Chip Huyen, <em>AI Engineering: Building Applications with Foundation Models</em>, O'Reilly, 2025. Chapters 7 (Finetuning) and 9 (Inference Optimization).</li>
+          <li>Hinton, Vinyals &amp; Dean, "Distilling the Knowledge in a Neural Network", 2015.</li>
+          <li>Kim &amp; Rush, "Sequence-Level Knowledge Distillation", 2016.</li>
+          <li>Han, Pool, Tran &amp; Dally, "Learning both Weights and Connections for Efficient Neural Networks", 2015; Han, Mao &amp; Dally, "Deep Compression: Compressing Deep Neural Networks with Pruning, Trained Quantization and Huffman Coding", 2015.</li>
+          <li>Frantar &amp; Alistarh, "SparseGPT: Massive Language Models Can Be Accurately Pruned in One-Shot", 2023.</li>
+          <li>Sun, Liu, Bair &amp; Kolter, "A Simple and Effective Pruning Approach for Large Language Models" (Wanda), 2023.</li>
+          <li>Mishra et al., "Accelerating Sparse Deep Neural Networks" (NVIDIA 2:4 structured sparsity), 2021.</li>
+          <li>Dettmers, Lewis, Belkada &amp; Zettlemoyer, "LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale", 2022.</li>
+          <li>Frantar, Ashkboos, Hoefler &amp; Alistarh, "GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers", 2022.</li>
+          <li>Lin et al., "AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration", 2023.</li>
+          <li>Hu et al., "LoRA: Low-Rank Adaptation of Large Language Models", 2021.</li>
+          <li>Press &amp; Wolf, "Using the Output Embedding to Improve Language Models", 2017; Lan et al., "ALBERT: A Lite BERT for Self-supervised Learning of Language Representations", 2019.</li>
+          <li>Chen, Zaharia &amp; Zou, "FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance", 2023.</li>
+          <li>Ong et al., "RouteLLM: Learning to Route LLMs with Preference Data", 2024.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

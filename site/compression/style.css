@@ -1,0 +1,100 @@
+/* Page-specific styles for the compression article. Every class is prefixed cmp-. */
+
+/* ---------- Small section heading inside prose ---------- */
+.cmp-h3 {
+  font-size: 1.05rem;
+}
+
+/* ---------- Two-column comparison boxes ---------- */
+.cmp-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  max-width: 1000px;
+  margin: 1.5rem auto 2.25rem;
+}
+
+.cmp-box {
+  padding: 1rem 1.1rem 0.4rem;
+  border: 3px solid var(--ink);
+  background: var(--white);
+}
+
+.cmp-box h3 {
+  margin-bottom: 0.6rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cmp-box .list {
+  max-width: none;
+  font-size: 0.95rem;
+}
+
+.cmp-box--a { box-shadow: 6px 6px 0 var(--cyan); }
+.cmp-box--b { box-shadow: 6px 6px 0 var(--banana); }
+
+.cmp-two--dark .cmp-box {
+  border-color: var(--paper);
+  background: transparent;
+  color: var(--paper);
+}
+
+.cmp-two--dark .cmp-box--a { box-shadow: 6px 6px 0 var(--magenta); }
+.cmp-two--dark .cmp-box--b { box-shadow: 6px 6px 0 var(--cyan); }
+
+/* ---------- Readouts under figures ---------- */
+.cmp-readout {
+  max-width: 900px;
+  min-height: 3.2em;
+  margin: 0.6rem auto 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 6px solid var(--orange);
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+
+.cmp-readout b {
+  font-weight: 700;
+}
+
+/* ---------- Check-yourself hint ---------- */
+.check-answer {
+  margin-top: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.check-answer summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- Dark section: SVG text and controls ---------- */
+.section-dark .viz-mono {
+  fill: var(--paper);
+}
+
+.section-dark .halo {
+  stroke: var(--ink-dark);
+}
+
+.section-dark .on-light,
+.on-light {
+  fill: var(--ink-dark);
+}
+
+.section-dark .viz-controls .control-label {
+  color: var(--paper);
+}
+
+.section-dark .viz-frame--scroll::after {
+  color: var(--paper);
+}
+
+@media (max-width: 950px) {
+  .cmp-two {
+    grid-template-columns: 1fr;
+  }
+}
