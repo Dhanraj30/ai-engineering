@@ -1,5 +1,5 @@
 // Questions added after the first notes: 131–153 from the second set of notes (47 concepts), 154–165 for the
-// agent evaluation and testing articles.
+// agent evaluation and testing articles, 166–171 for the harness engineering article.
 // Hand-written, unlike qa.js (which build-qa.mjs generates from the first notes). Numbered from 131
 // so existing question numbers, which the cheat sheet links to, never change. Keyed by topic id.
 
@@ -100,6 +100,36 @@ export const EXTRA = {
       n: 148,
       q: "How would you secure an enterprise agent that can reach internal systems?",
       a: "Authenticate the user and carry their identity through; authorise every tool call server-side with least privilege; validate inputs and outputs; treat retrieved text and tool results as untrusted; keep secrets out of the context; require human approval for consequential actions; and add rate limits, audit logs and tenant isolation.",
+    },
+    {
+      n: 166,
+      q: "What is harness engineering, and how does it differ from context engineering?",
+      a: "The harness is everything in an agent except the model: the loop, system prompt, tools, context management, sandbox, hooks and checks (Agent = Model + Harness). Harness engineering means designing that system so the agent gets work right more often and can correct itself. It has three parts: guides that steer the agent before it acts, sensors that check its work afterwards, and an environment it can see and verify. Context engineering, choosing what the model sees, is one part of it. The harness also covers deterministic checks, tools, durable state and the feedback loops around them.",
+    },
+    {
+      n: 167,
+      q: "What are guides and sensors in an agent harness, and why do you need both?",
+      a: "Guides are feedforward controls that steer the agent before it acts: an AGENTS.md map, skills, architecture docs, codemods, a language server. Sensors are feedback controls that check its work after it acts: type checkers, linters, tests, structural tests, review agents. With sensors only, the agent keeps making the same mistakes and fixing them each time. With guides only, nothing checks whether the rules worked. Write sensor messages for the agent: what is wrong, and how to fix it.",
+    },
+    {
+      n: 168,
+      q: "When should a harness control be computational rather than inferential?",
+      a: "Whenever code can check it. Computational controls such as type checks, linters, tests and structural tests are deterministic, fast and cheap, so they can run on every edit or commit. Inferential controls such as review agents and LLM judges handle semantic questions like duplicated logic or over-engineering. They are slower, cost tokens and vary between runs, so run them less often, and more than once. Whether a feature does what the user meant still needs a clear spec and a human.",
+    },
+    {
+      n: 169,
+      q: "Your coding agent keeps breaking a rule written in AGENTS.md. What do you change?",
+      a: "Promote the rule into code. Add a sensor that fails when the rule is broken, such as a lint rule or a structural test that forbids the import. Write its message for the agent: the rule, why it exists and how to fix the code. Run it where the agent cannot skip it, in a pre-commit hook and in CI. Keep a one-line pointer in AGENTS.md, and handle every recurring mistake the same way.",
+    },
+    {
+      n: 170,
+      q: "Why should AGENTS.md be a map rather than a manual?",
+      a: "Context is scarce, and a giant instruction file crowds out the task. It buries the rules that matter, goes stale, and cannot be checked mechanically. Keep a short file (OpenAI's is roughly 100 lines) that points to deeper documents in the repo, such as architecture, plans and specs, and let the agent load them when a task needs them. Knowledge that lives only in chat threads or people's heads is invisible to the agent, so write it into the repo.",
+    },
+    {
+      n: 171,
+      q: "How do you keep a long-running agent on track across many context windows?",
+      a: "Give every session a handover. A first, initialising session writes a feature list in JSON (every feature marked failing), a progress file, a start-up script and an initial git commit. Every later session reads the progress file and git log, runs the start-up script and a smoke test, and works on one feature. It tests the feature like a user, then commits and updates the progress file. This stops the agent trying to do everything at once, leaving a broken state, or declaring victory early.",
     },
   ],
   F6: [

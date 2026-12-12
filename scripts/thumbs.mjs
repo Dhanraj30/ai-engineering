@@ -447,5 +447,41 @@ thumbs.cheatsheet = frame(
   );
 }
 
+/* 20. Harness engineering: the model inside its harness; guides travel in, sensors travel out */
+{
+  const pulses = [
+    [-140, true, 0],
+    [-40, false, 0.8],
+    [40, true, 1.6],
+    [180, false, 2.4],
+    [140, true, 3.2],
+    [0, false, 4.0],
+  ];
+  const keyframes = pulses
+    .map(([a, inward], i) => {
+      const [r0, r1] = inward ? [228, 84] : [84, 228];
+      return `.p${i}{animation:p${i} 4.8s linear infinite;animation-delay:-${pulses[i][2]}s}
+       @keyframes p${i}{0%{transform:rotate(${a}deg) translateX(${r0}px);opacity:0}10%,85%{opacity:1}100%{transform:rotate(${a}deg) translateX(${r1}px);opacity:0}}`;
+    })
+    .join("\n");
+  const dots = pulses
+    .map(([, inward], i) => `<rect class="p${i} t" x="-10" y="-10" width="20" height="20" fill="${inward ? C.cyan : C.orange}"/>`)
+    .join("");
+  thumbs["harness"] = frame(
+    `<g transform="translate(400 258)">
+       <circle r="200" fill="${C.banana}" class="s"/>
+       <circle r="134" fill="${C.peach}" class="s"/>
+       <circle r="68" fill="${C.magenta}" class="s"/>
+       ${dots}
+       <text class="lab" y="-146" text-anchor="middle">YOUR HARNESS</text>
+       <text class="lab" y="-96" text-anchor="middle" font-size="18">AGENT</text>
+       <text class="lab" y="8" text-anchor="middle">MODEL</text>
+     </g>
+     <rect x="26" y="410" width="20" height="20" fill="${C.cyan}" class="t"/><text class="mono" x="56" y="427" font-size="18">guides in</text>
+     <rect x="26" y="446" width="20" height="20" fill="${C.orange}" class="t"/><text class="mono" x="56" y="463" font-size="18">sensors out</text>`,
+    keyframes
+  );
+}
+
 for (const [slug, svg] of Object.entries(thumbs)) writeFileSync(resolve(OUT, `${slug}.svg`), svg);
 console.log(`wrote ${Object.keys(thumbs).length} thumbnails to ${OUT}`);

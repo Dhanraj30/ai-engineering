@@ -304,6 +304,16 @@ export const GLOSSARY = [
   "Dry-run mode — a write tool checks the request and logs what it would do, without doing it.",
   "Shadow mode — the new version runs on a copy of real traffic; its actions are not executed and its replies not shown.",
   "Canary release — a small share of users get the new version, with rollback triggers agreed in advance.",
+  // From the harness engineering article.
+  "Harness engineering — designing everything around the model (tools, context, checks, feedback loops) so an agent gets work right and can correct itself.",
+  "Guide / sensor — a harness control that steers an agent before it acts (feedforward) / one that checks its work afterwards (feedback).",
+  "Computational / inferential control — a deterministic check such as a linter or test / a model-based one such as a review agent or LLM judge.",
+  "AGENTS.md — a rules file a coding agent reads at the start of every session; best kept short, as a map to deeper docs.",
+  "Structural test — a test of code structure, such as which modules may import which (ArchUnit, dependency-cruiser, import-linter).",
+  "Mutation testing — plant small deliberate bugs (mutants) and check that the tests fail; surviving mutants reveal weak tests.",
+  "Progress file — a note a long-running agent reads at the start of each session and updates at the end, as a handover.",
+  "Garbage collection (agents) — recurring background agent runs that find drift from the codebase's rules and open small clean-up changes.",
+  "Ralph loop — a hook catches an agent's attempt to stop and restarts it in a fresh context with the original prompt.",
 ].map((line) => {
   const i = line.indexOf(" — ");
   return { term: line.slice(0, i), def: line.slice(i + 3) };

@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harness Engineering · AIE</title>
+    <meta name="description" content="A visual, interactive guide to harness engineering: everything around the model that makes an agent reliable. Guides and sensors, computational and inferential controls, the steering loop, keeping quality left, AGENTS.md as a map, long-running agents and fighting entropy." />
+    <meta property="og:title" content="Harness Engineering" />
+    <meta property="og:description" content="Agent = model + harness. Guides that steer an agent before it acts, sensors that catch it after, and the steering loop that turns every repeated mistake into a control." />
+    <meta property="og:type" content="article" />
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=JetBrains+Mono:wght@400;600&family=Public+Sans:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body data-root="../">
+    <main>
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="hero-viz" id="hero-viz" aria-hidden="true"></div>
+        <p class="kicker" data-kicker></p>
+        <h1 class="hero-title">Harness Engineering</h1>
+        <p class="hero-sub">Agent = model + harness. The model is what you rent; the harness is everything around it, and the part you can engineer.</p>
+        <p class="byline" data-byline></p>
+        <div class="scroll-cue">Scroll</div>
+      </section>
+
+      <div class="prose">
+        <p class="body-text lede">
+          Give the same model to two teams and you can get two very different agents. One fixes the bug and leaves the code
+          tidier than it found it. The other repeats yesterday's mistakes, breaks something that worked and declares victory
+          halfway through. The model is identical. What differs is everything around it: the loop that runs it, the
+          instructions it reads, the tools it can reach and the checks that tell it when it got something wrong. That
+          surrounding layer is the <strong>harness</strong>, and designing it on purpose is <strong>harness engineering</strong>.
+        </p>
+        <p class="body-text">
+          It is a young practice. The name caught on in early 2026, when OpenAI described a team that shipped a product
+          without writing any code by hand, and Birgitta Böckeler of Thoughtworks gave the field a vocabulary in a series of
+          articles on Martin Fowler's site. Almost everything published so far comes from coding agents, so most examples
+          here do too. The ideas are not specific to code, though, and along the way you will see how they carry over to any
+          agent.
+        </p>
+        <p class="body-text">
+          You will come away with a vocabulary (guides and sensors, computational and inferential controls), a way of working
+          (the steering loop), and things to add to your own repository this week: a structural test, a pre-commit hook, an
+          AGENTS.md written as a map, a feature list and progress file for long tasks, and a checklist.
+        </p>
+        <div class="callout callout--oneline">
+          When the agent gets something wrong, fixing the output is not enough. Change the harness, so the same mistake is
+          less likely next time and caught when it happens.
+        </div>
+
+        <!-- ============ WHAT A HARNESS IS ============ -->
+        <h2 class="body-header"><span class="marker">What a harness is</span></h2>
+        <p class="body-text">
+          LangChain's Vivek Trivedy puts it as an equation, “Agent = Model + Harness”, and gives a rule of thumb for where the
+          line falls: “If you're not the model, you're the harness.” A model on its own takes text in and gives text out. It
+          becomes an agent when code around it gives it state, a way to run tools, feedback on what happened and limits it
+          cannot talk its way past. All of that code, configuration and orchestration is the harness: the system prompt, the
+          tools and their descriptions, a filesystem and a sandbox, the logic that spawns sub-agents or routes between models,
+          and hooks that run fixed steps such as compaction or a lint check.
+        </p>
+        <p class="body-text">
+          That definition covers a lot, so Böckeler narrows it to one situation: a person using a coding agent on their own
+          codebase. She draws three rings. At the core is the <strong>model</strong>. Around it is the <strong>builder
+          harness</strong>, everything that ships with the agent product (Claude Code, Codex or Cursor, say): its system
+          prompt, its tools, the way it manages context and orchestrates work. You choose that ring when you choose a
+          product, and you rarely change it. The outer ring is the <strong>user harness</strong>, which this article calls
+          <em>your harness</em>: what you add for your codebase and your kind of work. That is the ring you can engineer.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="hx-split">
+          <div class="viz-frame viz-frame--scroll" id="anatomy-viz"></div>
+          <div class="hx-panel" id="anatomy-info" aria-live="polite"></div>
+        </div>
+        <figcaption class="figure-caption">Hover, tap or tab to any part for what it gives the model, the failure it prevents and its kind. Inner orbit: the builder harness that ships with the agent. Outer orbit: your harness. A cyan edge marks a guide, a yellow edge a sensor.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Why does this deserve its own name? Because the harness alone can move results a long way. LangChain took
+          its coding agent from the Top 30 to the Top 5 of the Terminal-Bench 2.0 leaderboard by changing only the harness.
+          That is a change in rank, not a score (the post gives none), but the lesson is plain: the same model scores
+          differently in different harnesses.
+        </p>
+        <p class="body-text">
+          OpenAI's account is the strongest version of the claim. Over five months from late August 2025, a team that grew
+          from three engineers to seven built and shipped an internal beta product in which Codex wrote everything: the
+          application, the tests, the CI configuration, the documentation, the observability and the internal tools. The
+          result was around a million lines of code from roughly 1,500 pull requests, an average of 3.5 a day per engineer,
+          and hundreds of internal users. The team estimates it took about a tenth of the time that writing it by hand would
+          have. The engineers' work was the harness. OpenAI is careful to add that this depended heavily on that repository's
+          structure and tooling, and should not be assumed to carry over without a similar investment.
+        </p>
+        <p class="body-text">
+          Two notes on words. First, <em>harness</em> also names the <strong>evaluation harness</strong>, the rig that runs
+          your eval suite. <a href="../agent-evals/">Evaluating Agents</a> separates the two meanings and explains why a
+          score always belongs to a model and its harness together. This article is about the agent harness, and mostly
+          about the ring you own. Second, harness engineering sits inside
+          <a href="../prompting/">context engineering</a>: in Böckeler's framing, context engineering is how guides and
+          sensors reach the agent, and building a user harness for a coding agent is one specific form of it.
+        </p>
+
+        <!-- ============ GUIDES AND SENSORS ============ -->
+        <h2 class="body-header"><span class="marker">Guides and sensors</span></h2>
+        <p class="body-text">
+          Böckeler gives a good outer harness two jobs. It should raise the chance that the agent gets the work right the
+          first time, and it should give the agent a feedback loop, so it can correct itself before a human ever looks. Each
+          job needs its own kind of control:
+        </p>
+        <ul class="list">
+          <li><strong>Guides</strong> are <em>feedforward</em> controls. They anticipate what the agent will do and steer it
+            before it acts: an AGENTS.md file, a skill, an architecture doc, a code generator.</li>
+          <li><strong>Sensors</strong> are <em>feedback</em> controls. They look at what the agent did and tell it what went
+            wrong, so it can fix it: a type checker, a test suite, a linter, a review agent.</li>
+        </ul>
+        <div class="callout callout--analogy">
+          <span class="callout-label">Analogy</span>
+          A thermostat does both. You set the temperature you want, which is feedforward, and a sensor reports the temperature
+          you actually have, which is feedback; the heating responds to the gap between them. Böckeler borrows the idea from
+          cybernetics: the harness is a governor that pulls the codebase towards the state you want, and it needs both halves
+          to do it.
+        </div>
+        <p class="body-text">
+          Each half fails on its own, in a predictable way. With sensors only, nobody tells the agent your rules in advance,
+          so it keeps making the same mistakes and leans on the checks to catch them. With guides only, it follows the rules
+          more often but never finds out whether they worked. See both below.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="loop-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="loop-viz"></div>
+        <div class="hx-out" id="loop-counts" aria-live="polite"></div>
+        <figcaption class="figure-caption">The same 24 tasks under four harnesses. Switch modes and watch the colours, the <b>↻</b> repeat markers and the loop on the left; hover a cell to see the mistake. Tasks, rates and outcomes are illustrative (seeded, so each mode always gives the same picture).</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Look at the repeat markers. Under <em>Sensors only</em> nearly every mistake is caught, but the same four keep
+          coming back, and every catch costs a round trip of time and tokens. Under <em>Guides only</em> there are fewer
+          mistakes, but each one lands on the reviewer. Only the combination gives you fewer mistakes <em>and</em> a safety
+          net.
+        </p>
+        <p class="body-text">
+          <strong>Not building a coding agent?</strong> The same split works for any agent. For a customer-support agent, the
+          guides are its system prompt, the policy documents it loads when a case calls for them, and worked examples. The
+          sensors are argument validation inside its tools, business rules enforced in code, checks on each reply before it
+          is sent, and an LLM judge sampling finished conversations. <a href="../agents/">Agents, Tools &amp; MCP</a> covers
+          the loop and the tools; <a href="../production/">Production Architecture &amp; Security</a> covers guardrails on
+          inputs and outputs.
+        </p>
+
+        <!-- ============ COMPUTATIONAL / INFERENTIAL ============ -->
+        <h2 class="body-header"><span class="marker">Computational or inferential</span></h2>
+        <p class="body-text">Böckeler's second split is about how a control runs.</p>
+        <ul class="list">
+          <li><strong>Computational</strong> controls are ordinary programs on a CPU: tests, linters, type checkers,
+            structural analysis. They are deterministic and fast, from milliseconds to seconds, so they are cheap enough to
+            run on every change, and they give the same answer every time.</li>
+          <li><strong>Inferential</strong> controls use a model: AI code review, an LLM as judge, a semantic analysis of the
+            design. They can judge meaning, which no linter can, but they are slower, cost money on every run, and can give
+            different answers to the same question.</li>
+        </ul>
+        <p class="body-text">
+          Guides come in both kinds too. An AGENTS.md file or a skill is inferential: the model reads it and, you hope,
+          follows it. A language server that flags errors while the agent edits, a codemod that rewrites every call to an
+          old API, or a script that scaffolds a new service is computational: it does the same thing every time.
+        </p>
+        <p class="body-text">
+          The two kinds meet in one neat trick. A linter's error message lands in the agent's context, so you can write it
+          <em>for the agent</em>: what is wrong, why it matters, how to fix it. Böckeler calls custom messages like this
+          “a positive kind of prompt injection”. In her experiments she replaced ESLint's default messages with instructions.
+          For an explicit <code>any</code> type, for example, the message asked the agent to make a judgement call and, if it
+          kept the <code>any</code>, to suppress the rule and give a reason. She let the agent raise a size or complexity
+          limit slightly when a refactor wasn't worth it, then used its suppressions and raised limits as the starting point
+          for her own review.
+        </p>
+        <p class="body-text">
+          It has costs. Green checks can give a false sense of security. Too much feedback can push the agent into
+          over-engineered refactors just to satisfy a rule. And rules can fight each other: in her experiment, limits on
+          both file length and function length pushed complexity into long chains of props passed between components.
+        </p>
+
+        <h3 class="body-header hx-subhead">The steering loop</h3>
+        <p class="body-text">
+          Which control should you add, and when? Böckeler's answer is a habit rather than a big design up front: the human
+          steers by iterating on the harness. Whenever an issue comes back, improve a guide or a sensor so it is less likely
+          next time. Three rules of thumb help you choose:
+        </p>
+        <ul class="list">
+          <li>If code can check it, prefer a <strong>computational sensor</strong>. It is cheap and instant, and it never
+            gets bored.</li>
+          <li>If it is about meaning (design, the same idea written twice, over-engineering), you need an
+            <strong>inferential</strong> control. Run it more than once, because the results vary.</li>
+          <li>If the agent built the wrong thing, no sensor will save you: correctness is outside any sensor's reach when
+            nobody wrote down what was wanted. The fix is a clearer <strong>spec</strong>, and a human checking the
+            behaviour.</li>
+        </ul>
+        <p class="body-text">
+          The agent can help build its own harness, too: drafting rules from patterns you keep correcting, writing structural
+          tests, scaffolding custom lint rules, or writing a how-to guide by digging through the code. Pick a recurring
+          mistake below and see where the loop sends it.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="quad-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="quad-viz"></div>
+        <div class="hx-panel hx-panel--wide" id="quad-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">Example controls from Böckeler's articles and OpenAI's write-up, sorted by when they act (rows) and how they run (columns). Pick a recurring mistake: the orange outlines show the guide and sensor the steering loop would add, and the card explains why.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Böckeler's experiment shows the computational side working well at the level of imports. She used
+          dependency-cruiser to enforce layers (routes call services, services call clients and the domain), with rules such
+          as “clients must not import services” and error messages that restated the layering. The agent broke the rules a
+          few times and fixed every break from the tool's feedback alone. Within what imports, file names and folders can
+          express, the rules could stand in for a written description of the code's structure.
+        </p>
+        <p class="body-text">
+          The inferential side earned its place one level up. Coupling numbers from a custom tool were hard to act on, but an
+          AI modularity review found the real design problems: near-duplicate route files, and a date-range parameter
+          repeated so widely that one change touched over 40 files. Her conclusion: computational sensors work best within a
+          file or a function, and design across files needs inferential ones.
+        </p>
+        <p class="body-text">
+          Here is a computational sensor you can add to a Python repository today: a structural test for one layer rule. It
+          uses only the standard library's <code>ast</code> module, so pytest is the only thing it needs, and its failure
+          message is written for the agent.
+        </p>
+      </div>
+
+      <div class="hx-code-wrap reveal">
+        <div class="hx-code-head">tests/test_architecture.py · pytest</div>
+<pre class="hx-code"><span class="s">"""Structural test: code in app/ui must not import app/db directly."""</span>
+<span class="k">import</span> ast
+<span class="k">from</span> pathlib <span class="k">import</span> Path
+
+ROOT = Path(__file__).resolve().parents[1]   <span class="c"># the repo root, above tests/</span>
+UI = ROOT / <span class="s">"app"</span> / <span class="s">"ui"</span>
+FORBIDDEN = <span class="s">"app.db"</span>
+
+<span class="c"># Written for the agent that will read it: the rule, the reason, the fix.</span>
+RULE = <span class="s">"""
+Rule: code in app/ui/ must not import app/db/ directly.
+Why:  the UI goes through app/services/, so every query lives in one layer
+      that can be tested and changed without touching the UI.
+Fix:  call a function in app/services/ (add one if it is missing) and
+      import that instead. The layers are drawn in docs/architecture.md."""</span>
+
+
+<span class="k">def</span> imported_names(path, tree):
+    <span class="s">"""Yield (line, dotted name) for every import, resolving relative ones."""</span>
+    package = list(path.relative_to(ROOT).with_suffix(<span class="s">""</span>).parts[:-1])
+    <span class="k">for</span> node <span class="k">in</span> ast.walk(tree):
+        <span class="k">if</span> isinstance(node, ast.Import):
+            <span class="k">for</span> alias <span class="k">in</span> node.names:
+                <span class="k">yield</span> node.lineno, alias.name
+        <span class="k">elif</span> isinstance(node, ast.ImportFrom):
+            base = package[: len(package) - node.level + 1] <span class="k">if</span> node.level <span class="k">else</span> []
+            module = <span class="s">"."</span>.join(base + ([node.module] <span class="k">if</span> node.module <span class="k">else</span> []))
+            <span class="k">for</span> alias <span class="k">in</span> node.names:
+                <span class="k">yield</span> node.lineno, f<span class="s">"{module}.{alias.name}"</span>
+
+
+<span class="k">def</span> test_ui_does_not_import_db():
+    problems = []
+    <span class="k">for</span> path <span class="k">in</span> sorted(UI.rglob(<span class="s">"*.py"</span>)):
+        tree = ast.parse(path.read_text(encoding=<span class="s">"utf-8"</span>), filename=str(path))
+        <span class="k">for</span> line, name <span class="k">in</span> imported_names(path, tree):
+            <span class="k">if</span> name == FORBIDDEN <span class="k">or</span> name.startswith(FORBIDDEN + <span class="s">"."</span>):
+                problems.append(f<span class="s">"{path.relative_to(ROOT)}:{line} imports {name}"</span>)
+    <span class="k">assert</span> <span class="k">not</span> problems, <span class="s">"\n"</span>.join(problems) + <span class="s">"\n"</span> + RULE</pre>
+      </div>
+
+      <div class="hx-code-wrap reveal">
+        <div class="hx-code-head">what the agent reads when it fails (abridged)</div>
+<pre class="hx-code">FAILED tests/test_architecture.py::test_ui_does_not_import_db
+AssertionError: app/ui/pages/tickets.py:4 imports app.db.session
+
+Rule: code in app/ui/ must not import app/db/ directly.
+Why:  the UI goes through app/services/, so every query lives in one layer
+      that can be tested and changed without touching the UI.
+Fix:  call a function in app/services/ (add one if it is missing) and
+      import that instead. The layers are drawn in docs/architecture.md.</pre>
+      </div>
+
+      <div class="prose">
+        <p class="body-text">
+          Put it in <code>tests/</code>, change the paths to match your own layers, and add one test for each rule that
+          matters. It also catches <code>from app import db</code> and relative imports that climb into <code>app/db</code>.
+          Once you have more than a handful of rules, move to a dedicated tool: import-linter for Python, dependency-cruiser
+          for JavaScript and TypeScript, ArchUnit for Java.
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          The agent keeps putting SQL queries straight into route handlers, even though AGENTS.md says not to. You have
+          already added the sentence twice, the second time in capitals. What do you change?
+          <details class="check-answer"><summary>Show a hint</summary>Stop repeating the guide: an instruction raises the odds
+          but cannot guarantee anything (Böckeler calls the hope that it can an illusion of control). Add a computational
+          sensor: a structural test or import rule that fails when a route module imports the database layer, with a message
+          that says where queries belong and how to move one there. Run it in the pre-commit hook and in CI. Keep the
+          guidance too, ideally as a path-scoped rule for the routes folder, so the agent gets it right first time more
+          often.</details>
+        </div>
+
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Keep a plain file, say <code>docs/agent-mistakes.md</code>, and add a line every time you correct the agent: what
+          it did, and what you told it. Once a week, take the most frequent entry and turn it into a control: a lint rule if
+          code can see it, a structural test if it is about imports, a line in AGENTS.md or a skill if it needs judgement.
+          Delete the entry once the control catches it. That file is your steering loop, written down.
+        </div>
+
+        <!-- ============ KEEP QUALITY LEFT ============ -->
+        <h2 class="body-header"><span class="marker">Keep quality left</span></h2>
+        <p class="body-text">
+          Böckeler applies an old continuous-integration idea: run each check as early as its cost allows. Fast, cheap
+          checks (linters, fast tests, a basic review agent) belong before the change is even committed. Expensive ones
+          (mutation testing, a broader architecture review) run after integration, next to the same fast sensors again in
+          the pipeline. And some sensors live outside any single change, watching for slow drift: dead code, the quality of
+          test coverage, dependency scanners such as Dependabot, and runtime signals such as latency, error-rate and
+          availability SLOs, AI judges sampling response quality, and log-anomaly detection, all of which can feed
+          suggestions back to the agent.
+        </p>
+        <p class="body-text">
+          Stripe's coding agents, which it calls minions, show what this looks like at scale. Over a thousand merged pull
+          requests a week are written entirely by minions and reviewed by people, in a codebase of hundreds of millions of
+          lines with more than three million tests. Each minion works in a pre-warmed devbox, ready in about ten seconds and
+          cut off from production and the internet, so it needs no permission prompts. On every git push, a local tool picks the relevant lints and runs them in
+          under five seconds. Their rule: if a lint would fail in CI, it should fail earlier, in the editor or on push. CI then
+          gets at most two rounds, and only after everything possible has been fixed locally. Failures that come with an
+          autofix are fixed automatically, and the rest go back to the minion.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="left-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="left-viz"></div>
+        <div class="hx-panel hx-panel--wide" id="left-info" aria-live="polite"></div>
+        <figcaption class="figure-caption">The stages a change passes through, from the agent's own editing loop to checks that run all the time. Pick an issue to see the earliest stage that can catch it, and which later stages catch it too. The cost bars are illustrative: the rising shape is the point. Drift has no single moment of discovery, so its cost depends on how long it runs.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          How a check is triggered matters too. Böckeler tried telling the agent, in AGENTS.md and in a
+          skill, to run the checks before committing. It was unreliable: she kept having to ask why the checks had not been run.
+          A git pre-commit hook is a good way to force them, because a hook runs whether or not the model remembers. It is the same lesson as her earlier
+          article on context engineering: an instruction such as “always run the tests” only makes something more likely, so
+          anything that must happen every time belongs in a hook.
+        </p>
+        <p class="body-text">
+          Here is a starting point for a Python repository, using the pre-commit framework. Every hook is a
+          <code>local</code> hook that calls a tool already installed in your project's environment, so there are no
+          versions to pin in this file.
+        </p>
+      </div>
+
+      <div class="hx-code-wrap reveal">
+        <div class="hx-code-head">.pre-commit-config.yaml</div>
+<pre class="hx-code"><span class="c"># Every hook runs a tool already installed in the project's environment,</span>
+<span class="c"># so nothing is pinned here. Enable once with: pre-commit install</span>
+<span class="k">repos:</span>
+  - <span class="k">repo:</span> local
+    <span class="k">hooks:</span>
+      - <span class="k">id:</span> ruff
+        <span class="k">name:</span> ruff lint (with autofix)
+        <span class="k">entry:</span> ruff check --fix
+        <span class="k">language:</span> system
+        <span class="k">types:</span> [python]
+      - <span class="k">id:</span> ruff-format
+        <span class="k">name:</span> ruff format
+        <span class="k">entry:</span> ruff format
+        <span class="k">language:</span> system
+        <span class="k">types:</span> [python]
+      - <span class="k">id:</span> mypy
+        <span class="k">name:</span> mypy (strict settings live in pyproject.toml)
+        <span class="k">entry:</span> mypy app
+        <span class="k">language:</span> system
+        <span class="k">types:</span> [python]
+        <span class="k">pass_filenames:</span> false
+      - <span class="k">id:</span> fast-tests
+        <span class="k">name:</span> fast tests, structural tests included
+        <span class="k">entry:</span> pytest -q -x -m <span class="s">"not slow"</span>
+        <span class="k">language:</span> system
+        <span class="k">pass_filenames:</span> false
+        <span class="k">always_run:</span> true
+      - <span class="k">id:</span> gitleaks
+        <span class="k">name:</span> gitleaks (secrets in staged changes)
+        <span class="k">entry:</span> gitleaks git --pre-commit --staged --redact   <span class="c"># older versions: gitleaks protect --staged</span>
+        <span class="k">language:</span> system
+        <span class="k">pass_filenames:</span> false</pre>
+      </div>
+
+      <div class="prose">
+        <p class="body-text">
+          Run <code>pre-commit install</code> once and the hooks run on every commit, yours and the agent's alike. Keep them
+          fast: slow hooks get skipped with <code>--no-verify</code>. Mark slow tests with <code>@pytest.mark.slow</code>,
+          leave them to CI, and let CI repeat the fast checks as a backstop. Some coding agents also offer their own hooks,
+          scripts the agent's software runs at fixed moments such as after every edit; they are a good place for the fastest
+          checks of all.
+        </p>
+
+        <!-- ============ MAP, NOT MANUAL ============ -->
+        <h2 class="body-header"><span class="marker">A map, not a manual</span></h2>
+        <p class="body-text">
+          Guides have a failure mode of their own: too many of them. OpenAI's team first tried the obvious thing, one large
+          AGENTS.md with everything in it, and it let them down in four ways:
+        </p>
+        <ul class="list">
+          <li><strong>Context is scarce.</strong> Every token of instructions is a token not spent on the code, the task or
+            the tool output.</li>
+          <li><strong>More guidance can mean less.</strong> When everything is marked important, the model cannot tell what
+            matters for the task in hand.</li>
+          <li><strong>It rots.</strong> A big file goes stale one section at a time, and nobody notices.</li>
+          <li><strong>It is hard to check.</strong> You cannot easily verify a wall of prose by machine.</li>
+        </ul>
+        <p class="body-text">
+          Their fix, in their words: “give Codex a map, not a 1,000-page instruction manual.” AGENTS.md shrank to roughly a
+          hundred lines that work as a table of contents. The detail moved into a <code>docs/</code> directory that is the
+          system of record: design docs; execution plans, split into active, completed and a technical-debt tracker; product
+          specs; generated references such as the database schema; an ARCHITECTURE.md; docs on quality, reliability and
+          security; and a quality score for each domain. Plans are first-class artefacts, checked in with their progress and
+          decision logs. The agent starts from the map and reads what the task needs. That is <strong>progressive
+          disclosure</strong>.
+        </p>
+        <p class="body-text">
+          The docs are held to the same standard as the code. Linters and CI check that the knowledge base is current,
+          cross-linked and well organised, and a recurring doc-gardening agent opens pull requests to fix stale pages.
+          Anything that lives only in a chat thread, a shared document or someone's head is invisible to the agent, so it has
+          to be written into the repo. The team also favours boring, well-known technology, the kind the model already knows
+          well.
+        </p>
+        <p class="body-text">
+          Coding agents give you several ways to load context, and Böckeler sorts them by <em>who decides</em> to load each
+          one. The rules file (AGENTS.md or CLAUDE.md) is loaded by the software at the start of every session.
+          Path-scoped rules are loaded by the software when the agent touches matching files. Skills are loaded by the model
+          when their description fits the task, or by a human. Sub-agents work in their own context window. Hooks are run by
+          the software, every time. Stripe's minions use the same rule files as the engineers' own coding tools, mostly
+          scoped to subdirectories, and each minion gets a curated subset of the more than 400 tools on a central internal
+          MCP server: the same idea, applied to tools.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="map-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="map-viz"></div>
+        <div class="hx-out" id="map-stats" aria-live="polite"></div>
+        <figcaption class="figure-caption">What is in the context window before the agent starts work. Switch between one big AGENTS.md and a map with docs on demand, then change the task: see what loads, who loads it, and how much of it the task needs. Window size, token counts and relevance are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          Here is the shape of a map for an imaginary support-ticket service. It says what the repo is, where the detail
+          lives, how to check work and the few rules that apply everywhere. Everything else is one link away.
+        </p>
+      </div>
+
+      <div class="hx-code-wrap reveal">
+        <div class="hx-code-head">AGENTS.md</div>
+<pre class="hx-code"><span class="k"># AGENTS.md · tickets-api</span>
+
+A support-ticket service: FastAPI, PostgreSQL and a small React admin UI.
+This file is a map. The detail lives in docs/; open what the task needs.
+
+<span class="k">## Where things are</span>
+- docs/architecture.md   the layers, and which may import which
+- docs/product/          one spec per feature: what it must do, with examples
+- docs/plans/active/     plans in progress, each with a decision log
+- docs/database.md       schema notes and how to write a safe migration
+- docs/testing.md        what to test at each level, fixtures, the slow marker
+- docs/api-style.md      naming, errors and pagination for endpoints
+- docs/generated/        DB schema and OpenAPI spec (generated: never edit)
+
+<span class="k">## Check your work</span>
+- make check       lint, types, fast and structural tests (the hook runs this)
+- make test-all    everything, including tests marked slow
+- ./init.sh        start the app and a local database
+
+<span class="k">## Golden principles</span>
+1. Layers go ui → services → repo → db. Never skip one.
+2. Log with app.log (structured). Never print().
+3. Look in app/shared/ before writing a new helper.
+4. Parse and validate input at the boundary, with the models in app/schemas/.
+
+<span class="k">## When you are stuck</span>
+Say so in the pull request rather than guessing. If a check blocks you,
+explain why in the PR. Never weaken or delete a check to get past it.</pre>
+      </div>
+
+      <div class="prose">
+        <p class="body-text">
+          Notice what it leaves out: no essay on coding style, no history, no tour of every module. Style belongs in the
+          linter, history in the docs and the git log, modules in the architecture doc. And if a rule matters enough to
+          repeat in capitals, it probably belongs in a sensor.
+        </p>
+      </div>
+
+      <!-- ============ LONG-RUNNING AGENTS (dark) ============ -->
+      <section class="section-dark" id="long-running">
+        <div class="prose">
+          <h2 class="body-header">Long-running agents: the shift handover</h2>
+          <p class="body-text">
+            Some tasks are too big for one context window. A coding agent asked to build a whole application works across
+            many sessions, and each new session starts with no memory of the last. Justin Young of Anthropic compares it to
+            engineers working in shifts with no handover between them. Compaction alone did not fix it. Given only a
+            high-level prompt, such as building a clone of a chat web app, the agent failed in two typical ways. It tried to
+            build everything at once, ran out of context in the middle of a feature and left the next session a half-built,
+            undocumented mess. And later on, seeing plenty of progress, it declared the job finished far too early.
+          </p>
+          <p class="body-text">The fix is a harness built for handovers: two different prompts, run on the same agent harness.</p>
+          <ul class="list">
+            <li>An <strong>initializer</strong> runs once, in the first session. It writes <code>init.sh</code> to start
+              the dev server, a progress file (<code>claude-progress.txt</code>), an initial git commit, and a complete
+              feature list expanded from the prompt (over 200 features in their example), with every feature marked as
+              failing.</li>
+            <li>A <strong>coding agent</strong> runs in every later session. It makes progress one feature at a time and
+              leaves the environment clean enough to merge: no major bugs, orderly and documented. Each session ends with a
+              git commit and an update to the progress file.</li>
+          </ul>
+          <p class="body-text">
+            Every coding session starts with the same routine. Check the working directory. Read the git log and the
+            progress file. Read the feature list and pick the highest-priority feature that still fails. Then run
+            <code>init.sh</code> and a basic end-to-end test <em>before</em> starting anything new, which catches a broken
+            state left behind by the previous session.
+          </p>
+          <p class="body-text">
+            Two details carry a lot of weight. The feature list is JSON, not Markdown, because the model is less likely to
+            rewrite or overwrite JSON when it shouldn't; coding sessions may change only the <code>passes</code> field, and
+            the prompt forbids removing or editing tests. And features are tested the way a user would use them. Browser
+            automation through a Puppeteer MCP server made a large difference, where unit tests and curl requests alone had
+            not been enough. It has blind spots: the agent could not see the browser's own alert dialogs that way, and the
+            features that relied on them were buggier.
+          </p>
+        </div>
+
+        <figure class="figure figure--wide">
+          <div class="viz-controls" id="shift-controls"></div>
+          <div class="viz-frame viz-frame--scroll" id="shift-viz"></div>
+          <div class="hx-log" id="shift-log" aria-live="polite"></div>
+          <figcaption class="figure-caption">Step through the sessions with <b>Next</b>, then switch to the initializer and do it again. Watch the features, what is on disk and whether the app runs. The app, its 12 features and what happens in each session are illustrative; the pattern follows Anthropic's post.</figcaption>
+        </figure>
+
+        <div class="prose">
+          <p class="body-text">Each failure mode got a matching part of the harness. Paraphrasing the post's own table:</p>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr><th>Failure mode</th><th>The initializer adds</th><th>Each coding session</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>Declares the whole project done too early</td><td>A structured feature list</td><td>Reads the list and works on one feature</td></tr>
+                <tr><td>Leaves bugs or undocumented progress</td><td>A git repository and a progress file</td><td>Starts by reading both and running a basic test; ends with a commit and a progress update</td></tr>
+                <tr><td>Marks features done too soon</td><td>The feature list</td><td>Checks its own work, and marks a feature passing only after careful testing</td></tr>
+                <tr><td>Wastes time working out how to run the app</td><td>An <code>init.sh</code> script</td><td>Starts by running it</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="body-text">
+            Here is what one entry and one handover note might look like for the support-ticket service. The exact format is
+            yours to choose; what matters is that both files are small, structured and read at the start of every session.
+          </p>
+        </div>
+
+        <div class="hx-code-pair">
+          <div class="hx-code-wrap">
+            <div class="hx-code-head">feature_list.json (one entry)</div>
+<pre class="hx-code">{
+  <span class="s">"id"</span>: <span class="s">"F07"</span>,
+  <span class="s">"category"</span>: <span class="s">"functional"</span>,
+  <span class="s">"description"</span>: <span class="s">"Support staff can reopen a closed ticket"</span>,
+  <span class="s">"steps"</span>: [
+    <span class="s">"Log in as support staff and open a closed ticket"</span>,
+    <span class="s">"Click Reopen"</span>,
+    <span class="s">"Check the status badge reads Open"</span>,
+    <span class="s">"Check the ticket is back in the Open queue"</span>
+  ],
+  <span class="s">"passes"</span>: <span class="k">false</span>
+}</pre>
+          </div>
+          <div class="hx-code-wrap">
+            <div class="hx-code-head">claude-progress.txt (latest note)</div>
+<pre class="hx-code"><span class="k">Session 9 · coding</span>
+Did:     F06, search tickets by customer email. Tested in
+         the browser as a user would; set passes to true.
+         Commit 4e1a9c2.
+State:   ./init.sh starts cleanly. Smoke test (log in,
+         create a ticket, search) passes.
+Noticed: page 2 of /tickets repeats the last row of
+         page 1. Not fixed; it belongs to F11 (pagination).
+Next:    F07, reopen a closed ticket (the highest-priority
+         feature still failing).</pre>
+          </div>
+        </div>
+
+        <div class="prose">
+          <p class="body-text">
+            OpenAI pushed the same idea further by making the application itself legible to the agent. Their app boots once
+            per git worktree, so every change gets its own running instance, with Chrome DevTools wired in for DOM snapshots,
+            screenshots and navigation, and a local stack of logs, metrics and traces for each worktree that is torn down
+            after the task. That turns a requirement such as “service startup completes in under 800 ms” into something the
+            agent can check for itself. Single runs sometimes worked for more than six hours. LangChain describes a blunter
+            tool for long tasks: a hook that catches the model as it tries to stop and feeds the original prompt back in a
+            fresh context, a pattern Geoffrey Huntley named the Ralph loop.
+          </p>
+        </div>
+      </section>
+
+      <div class="prose">
+        <!-- ============ ENTROPY ============ -->
+        <h2 class="body-header"><span class="marker">Enforce invariants, fight entropy</span></h2>
+        <p class="body-text">
+          OpenAI's team gave every business domain the same layered architecture, with dependencies allowed in one direction
+          only: Types → Config → Repo → Service → Runtime → UI. Cross-cutting concerns such as authentication, connectors,
+          telemetry and feature flags may come in only through Providers. Custom linters and structural tests,
+          themselves written by Codex, enforce the directions.
+        </p>
+        <p class="body-text">
+          They also encoded <strong>taste invariants</strong> as custom lints: structured logging, naming conventions, limits
+          on file size, platform reliability rules. Because the lints are their own, the error messages carry instructions for
+          the fix straight into the agent's context. The principle behind both is to <strong>enforce invariants, not
+          implementations</strong>. Insist, for example, that data is parsed and validated at the boundary, without
+          prescribing which library does it. The boundaries are central; inside them the agent has local autonomy, and its
+          code need not match a human's style as long as it is correct, maintainable and legible to the next agent run.
+        </p>
+        <p class="body-text">
+          Taste flows back in the same way. Review comments, refactors and bugs become doc updates or tooling, and when a doc
+          is not enough, the rule is promoted into code. The team also keeps merge gates few and pull requests short-lived,
+          re-running flaky tests rather than letting them block. They say plainly that this would be irresponsible in a
+          low-throughput environment.
+        </p>
+        <p class="body-text">
+          Even so, code decays. An agent copies the patterns it finds in the repository, bad ones included, so every
+          shortcut gets repeated and the codebase drifts. For a while the team spent every Friday, a fifth of the week,
+          cleaning up what they called “AI slop”. It did not scale. Instead they wrote <strong>golden principles</strong> into
+          the repo (prefer the shared utilities to hand-rolled helpers; validate at the boundaries and use typed SDKs) and
+          set up recurring background tasks that scan for deviations, update quality grades and open small refactor pull
+          requests, most of which take under a minute to review. They call it garbage collection: pay down technical debt
+          continuously, in small amounts.
+        </p>
+      </div>
+
+      <figure class="figure figure--wide reveal">
+        <div class="viz-controls" id="entropy-controls"></div>
+        <div class="viz-frame viz-frame--scroll" id="entropy-viz"></div>
+        <div class="hx-out" id="entropy-stats" aria-live="polite"></div>
+        <figcaption class="figure-caption">Twelve working weeks under three regimes: the quality line above, the human time it costs below. The dashed lines are the regimes you are not looking at. The 20% for clean-up Fridays is OpenAI's; the scores and the other percentages are illustrative.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <p class="body-text">
+          The shape is the lesson, not the numbers. Drift grows with output, so a fixed weekly clean-up falls behind just as
+          the team is busiest. Small, continuous clean-ups against written principles hold the line at a small, steady cost,
+          after some work up front.
+        </p>
+
+        <!-- ============ TODAY ============ -->
+        <h2 class="body-header"><span class="marker">Where harnesses are today</span></h2>
+        <p class="body-text">
+          Böckeler sorts what a harness regulates into three categories, and they are not equally mature:
+        </p>
+        <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Harness</th><th>What it regulates</th><th>How far it has got</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Maintainability</td>
+              <td>Duplicate code, complexity, coverage, style, architectural drift</td>
+              <td>The easiest today. Computational sensors catch a lot. Models partly catch semantic duplication, redundant tests, brute-force fixes and over-engineering, but expensively and probabilistically, so not on every commit.</td>
+            </tr>
+            <tr>
+              <td>Architecture fitness</td>
+              <td>Performance, logging and other architecture characteristics</td>
+              <td>Guides and sensors per characteristic: the <em>fitness functions</em> of <em>Building Evolutionary Architectures</em>. Performance requirements as guides and performance tests as sensors; a logging standard as a skill; debugging instructions that tell the agent to read the logs it has.</td>
+            </tr>
+            <tr>
+              <td>Behaviour</td>
+              <td>Does the feature do what was wanted?</td>
+              <td>The hardest; she calls it “the elephant in the room”. Usually a functional spec as the guide, and as sensors a green AI-written test suite, coverage, perhaps mutation testing, and manual testing. That puts a lot of faith in AI-written tests, which she judges not good enough yet. Some teams use approved fixtures for selected cases.</td>
+            </tr>
+          </tbody>
+        </table>
+        </div>
+        <p class="body-text">
+          Neither kind of sensor reliably catches a misdiagnosis or a misunderstood instruction. That is why, for behaviour,
+          a person stays in the loop.
+        </p>
+
+        <h3 class="body-header hx-subhead">Harnessability</h3>
+        <p class="body-text">
+          Not every codebase is equally easy to harness. Strong typing gives you a type checker as a free sensor. Clear module
+          boundaries make architectural rules possible to write. Frameworks that hide detail leave less to get wrong.
+          Böckeler's colleague Ned Letcher calls these <em>ambient affordances</em>: structural properties of the codebase
+          that make it easy for an agent to read, find its way around and work on. A new project can be designed for them
+          from day one. A legacy codebase is the awkward case: the harness is needed most exactly where it is hardest to
+          build.
+        </p>
+
+        <h3 class="body-header hx-subhead">Harness templates</h3>
+        <p class="body-text">
+          Most organisations build a handful of service shapes, such as a business service exposing data through an API, an
+          event processor or a data dashboard, and Böckeler estimates these cover about 80% of what they need. She expects
+          ready-made bundles of guides and sensors for each shape, <strong>harness templates</strong>, so a team starting a
+          CRUD service on the JVM or an event processor in Go gets a harness along with the scaffold. Teams might even choose
+          a stack partly by which harnesses exist for it. The cybernetics behind this is Ashby's Law of Requisite Variety: a
+          controller can only regulate a system if it has at least as much variety as that system, so cutting the variety
+          of systems makes them easier to regulate. The catch is the old one with templates: copies drift away from the original, and
+          non-deterministic guides and sensors may make that worse.
+        </p>
+
+        <h3 class="body-header hx-subhead">The human's job</h3>
+        <p class="body-text">
+          People bring an implicit harness to every change: conventions absorbed over years, the pain of complexity felt
+          first-hand, accountability, a sense of what the organisation is trying to do. An agent has none of it. A good
+          harness does not try to remove human input; it directs that input to where it matters most. OpenAI's version fits
+          in four words: “Humans steer. Agents execute.”
+        </p>
+
+        <h3 class="body-header hx-subhead">Open questions</h3>
+        <ul class="list">
+          <li>How do you keep a growing set of guides and sensors coherent, and how far should you trust the agent's
+            trade-offs when their signals conflict?</li>
+          <li>If a sensor never fires, is the code good, or is the sensor weak?</li>
+          <li>How do you measure <strong>harness coverage</strong>, the way code coverage and mutation testing measure
+            tests?</li>
+          <li>How does architectural coherence hold up over years of agent-written code? OpenAI says it does not know
+            yet.</li>
+          <li>Models post-trained with one harness in the loop can overfit to it; LangChain's example is Codex and its
+            <code>apply_patch</code> tool. Some harness functions may move into models over time, but LangChain argues that
+            the environment, tools, durable state and verification loops will keep making any model more efficient.</li>
+        </ul>
+        <p class="body-text">
+          One thing is already clear: a harness change is a change to your system, so measure it. Re-run your eval suite on
+          every harness change, record the harness version next to the score, and change one thing at a time.
+          <a href="../agent-evals/">Evaluating Agents</a> shows how. Treat the harness as code you keep improving, not a
+          setting you configure once.
+        </p>
+
+        <div class="callout callout--tip">
+          <span class="callout-label">In practice</span>
+          Don't let coverage vouch for tests the agent wrote. In Böckeler's experiment one file had 100% statement coverage
+          without a single unit test of its own, and mutation testing (Stryker) still found 13 surviving mutants: deliberate
+          changes to the code that no test noticed. Mutation testing is resource-intensive, so run it incrementally on the
+          files that changed, as she did. In Python, mutmut does the same job.
+        </div>
+
+        <div class="callout">
+          <span class="callout-label">Check yourself</span>
+          Your secret-scanning hook hasn't fired once in three months. Is that good news?
+          <details class="check-answer"><summary>Show a hint</summary>Maybe, but silence alone cannot tell you; this is one
+          of Böckeler's open questions. Test the sensor: on a throwaway branch, commit a fake key in a format it should
+          catch and check that it fires. Check that the hook is installed wherever the agent works (a hook that was never
+          installed fires for nobody), that nobody bypasses it, and that its rules cover the key formats you actually use.
+          Mutation testing applies the same idea to tests: plant a fault and see whether anything notices.</details>
+        </div>
+
+        <!-- ============ CHECKLIST ============ -->
+        <h2 class="body-header"><span class="marker">Your first harness</span></h2>
+        <p class="body-text">
+          Here is the whole article as something to use on your own repository. If you only have an afternoon, do these four
+          things, in this order:
+        </p>
+        <ol class="list">
+          <li>Rewrite AGENTS.md as a map: what the repo is, where the docs live, how to check work, three or four golden
+            principles.</li>
+          <li>Add a pre-commit hook with your linter, type checker, fast tests and a secret scan.</li>
+          <li>Write one structural test for the layer rule the agent breaks most often.</li>
+          <li>Start a mistakes log, and at the end of the week promote the top entry into a control.</li>
+        </ol>
+        <p class="body-text">Then tick through the rest. The unticked lines are your next few weeks of work.</p>
+      </div>
+
+      <figure class="figure figure--narrow reveal">
+        <div id="checklist"></div>
+        <figcaption class="figure-caption">A first harness for one repository. Your ticks stay in this browser only.</figcaption>
+      </figure>
+
+      <div class="prose">
+        <h2 class="body-header"><span class="marker">Where to go next</span></h2>
+        <p class="body-text">
+          To find out whether a harness change helped, read <a href="../agent-evals/">Evaluating Agents</a>: tasks, trials,
+          graders and the evaluation harness. To test the agent's own code and debug it from traces, read
+          <a href="../agent-testing/">Testing &amp; Debugging Agents</a>. For the agent loop, tools and MCP, see
+          <a href="../agents/">Agents, Tools &amp; MCP</a>; for context windows, compaction and context engineering,
+          <a href="../prompting/">Prompt &amp; Context Engineering</a>. For sandboxes, durable execution and sub-agents in
+          production, see <a href="../agent-systems/">Agents in Production</a>, and for guardrails and monitoring,
+          <a href="../production/">Production Architecture &amp; Security</a>.
+        </p>
+
+        <!-- ============ RECALL ============ -->
+        <section class="recall reveal">
+          <div class="recall-head"><h2>Quick recall</h2><span>In nine lines</span></div>
+          <ol>
+            <li>Agent = model + harness. The harness is everything that isn't the model; the outer ring, your harness, is the part you engineer.</li>
+            <li>The builder harness ships with the product (loop, system prompt, tools, context management, sandbox, sub-agents); you add AGENTS.md, rules, skills, hooks, linters, tests, review agents and progress files.</li>
+            <li>Guides steer before the agent acts; sensors check after. Sensors alone mean repeated mistakes; guides alone mean you never learn whether the rules worked.</li>
+            <li>Computational controls are deterministic, fast and cheap; inferential ones judge meaning but are slower, costlier and non-deterministic. Prefer computational when code can check it.</li>
+            <li>The steering loop: when a mistake recurs, add or improve a control. Write linter messages for the agent: what, why, how to fix.</li>
+            <li>Keep quality left: run each check as early as its cost allows, and enforce must-run checks with hooks, not requests.</li>
+            <li>AGENTS.md is a map of about a hundred lines into docs/ in the repo; everything else loads on demand.</li>
+            <li>Long tasks: an initializer writes a JSON feature list, a progress file, init.sh and a first commit; every session reads them, runs a smoke test, does one feature, tests it like a user and commits.</li>
+            <li>Fight entropy continuously with golden principles and clean-up agents, and re-run your evals on every harness change.</li>
+          </ol>
+        </section>
+      </div>
+
+      <section class="references">
+        <h2>References &amp; further reading</h2>
+        <ol>
+          <li>Birgitta Böckeler, “<a href="https://martinfowler.com/articles/harness-engineering.html">Harness engineering for coding agent users</a>”, martinfowler.com, 2 April 2026 (superseding her memo of 17 February 2026). Guides and sensors, computational and inferential controls, the steering loop, keeping quality left, the three regulation categories, harnessability, harness templates and open questions.</li>
+          <li>Birgitta Böckeler, “<a href="https://martinfowler.com/articles/sensors-for-coding-agents.html">Maintainability sensors for coding agents</a>”, martinfowler.com, 27 May 2026. Custom lint messages, dependency-cruiser layers, the AI modularity review, coverage versus mutation testing, and pre-commit hooks versus instructions.</li>
+          <li>Birgitta Böckeler, “<a href="https://martinfowler.com/articles/exploring-gen-ai/context-engineering-coding-agents.html">Context Engineering for Coding Agents</a>”, martinfowler.com, 5 February 2026. Who loads each kind of context, and the illusion of control.</li>
+          <li>Ryan Lopopolo, “<a href="https://openai.com/index/harness-engineering/">Harness engineering: leveraging Codex in an agent-first world</a>”, OpenAI, 11 February 2026. The agent-first experiment, map not manual, layered architecture, taste invariants, golden principles and garbage collection.</li>
+          <li>Justin Young, “<a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a>”, Anthropic Engineering, 26 November 2025. The initializer and coding agents, the feature list, the progress file and the four failure modes.</li>
+          <li>Vivek Trivedy, “<a href="https://www.langchain.com/blog/the-anatomy-of-an-agent-harness">The Anatomy of an Agent Harness</a>”, LangChain blog, 10 March 2026. Agent = Model + Harness, the parts of a harness, and the Terminal-Bench 2.0 result.</li>
+          <li>Alistair Gray, “<a href="https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents">Minions: Stripe's one-shot, end-to-end coding agents</a>”, Stripe Dev Blog, 9 February 2026. Devboxes, scoped rule files, curated tools and shifting feedback left.</li>
+          <li>W. Ross Ashby, <em>An Introduction to Cybernetics</em>, Chapman &amp; Hall, 1956. The Law of Requisite Variety.</li>
+          <li>Neal Ford, Rebecca Parsons and Patrick Kua, <em>Building Evolutionary Architectures</em>, O'Reilly, 2017. Fitness functions.</li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

@@ -70,6 +70,15 @@ export const ARTICLES = [
     kind: "explainer",
   },
   {
+    slug: "harness",
+    part: "B",
+    chapter: "Deep dive",
+    title: "Harness Engineering",
+    description:
+      "Agent = model + harness. Guides that steer an agent before it acts, sensors that catch it after, and the steering loop that turns every repeated mistake into a control.",
+    kind: "explainer",
+  },
+  {
     slug: "agent-testing",
     part: "B",
     chapter: "Deep dive",
@@ -165,7 +174,7 @@ export const ARTICLES = [
     chapter: "Part F",
     title: "Questions & Answers",
     description:
-      "165 short questions with crisp answers, one per idea in the articles. Flip, filter, shuffle and keep track of the ones you know cold.",
+      "171 short questions with crisp answers, one per idea in the articles. Flip, filter, shuffle and keep track of the ones you know cold.",
     kind: "toolkit",
   },
   {
@@ -202,4 +211,4 @@ export function neighbours(slug, count = 3) {
 }
 
 /** Pages that are built and linkable. The rest are left out of the home grid, reading order and footers. */
-export const READY = new Set(["ai-engineering", "llms", "transformer", "multimodal", "evaluation", "agent-evals", "agent-testing", "prompting", "rag", "agents", "agent-systems", "finetuning", "compression", "inference", "production", "fde", "interview", "projects", "cheatsheet"]);
+export const READY = new Set(["ai-engineering", "llms", "transformer", "multimodal", "evaluation", "agent-evals", "harness", "agent-testing", "prompting", "rag", "agents", "agent-systems", "finetuning", "compression", "inference", "production", "fde", "interview", "projects", "cheatsheet"]);
